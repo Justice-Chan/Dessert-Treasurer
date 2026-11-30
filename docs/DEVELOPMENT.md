@@ -44,6 +44,8 @@ The matching Chromium is stored in Playwright's user-level cache, not in the rep
 
 ```sh
 npm run test:build
+npm run check:web
+npm run test:backend
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
@@ -112,12 +114,12 @@ Use a dedicated installation and synthetic records, never the production club da
 
 - Install and launch from the Start menu on Windows 11 x64.
 - Check Chinese text, scrolling, date controls and resizing at 100% and 150% display scaling.
-- Create and edit entries, claims, accounts, people and activities.
+- Create and edit entries, claims, accounts, people and activities; sync with a test cloud ledger.
 - Pay an approved claim, check its linked expense, then revoke the payment.
 - Import local spreadsheets and public links; confirm startup synchronization can be cancelled.
 - Open cloud receipts in the default browser; copy email addresses and account numbers.
 - Attach and preview images; verify full backup and restore includes them.
-- Check activity roster dragging, account-suffix editing, unpaid-first ordering and the roster and data menus.
+- Check the attendance switch, account-suffix editing, unpaid-first ordering, batch 標記為 and the 名單操作 menu.
 - Export and restore a full JSON backup into an isolated store, including a synthetic macOS backup.
 - Check Trash selection, confirmations, restore and permanent deletion.
 - Save monthly PDFs with long tables, multi-line notes, page breaks and right borders. Inspect the saved PDF, not just its preview.
@@ -132,7 +134,9 @@ Acceptance records include Windows and WebView2 versions, display scaling, insta
 2. Record user-facing changes in [Changelog](CHANGELOG.md).
 3. Install dependencies, run the checks above and build the relevant platform package.
 4. Verify export, restore and the saved monthly PDF with synthetic data. Complete Windows acceptance testing for a Windows release.
-5. Ensure commits, screenshots and packages contain no real databases, receipts, backups, account details, member information or private spreadsheet links.
+5. Retake the README screenshots in `docs/images/` with made-up records if the pages changed.
+6. Ensure commits, screenshots and packages contain no real databases, receipts, backups, account details, member information or private spreadsheet links.
+7. Publish the release assets, then update the download links in the README and User guide.
 
 Packages are currently provided for internal use. macOS builds are ad-hoc signed, not Developer ID signed or notarized; Windows installers are unsigned. GitHub hosting does not remove operating-system warnings. Signing and notarization requirements must be reviewed before broader distribution.
 

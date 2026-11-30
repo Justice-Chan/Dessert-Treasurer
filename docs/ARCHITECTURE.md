@@ -18,7 +18,7 @@ frontend/
     features/
       imports.js         People/activity spreadsheets, links, synonyms, sync
       people.js          People and activity editing, attendance, payments
-      ledger.js          Ledger entries, claims (in a dialog), payments and revocation
+      ledger.js          Entries and claims (both in dialogs), payments and revocation
       accounts.js        Accounts and payees (in dialogs), QR images, month-end reconciliation
       reports.js         Monthly report markup, A4 pagination and printing
       backups.js         Backup page, exports to a chosen folder, restore with a pre-restore copy
@@ -26,7 +26,7 @@ frontend/
       trash.js           Soft deletion, restoration and purging
     ui/
       calendar.js        Date/time formatting and date controls
-      render.js          Shared form helpers and section rendering
+      render.js          Shared form helpers and page rendering (overview, ledger, claims…)
       dialogs.js         Confirmation dialogs
       events.js          Form submissions and delegated UI event handlers
 web/                     Web dashboard, see WEB_DASHBOARD.md

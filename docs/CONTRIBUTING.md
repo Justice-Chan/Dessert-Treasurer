@@ -12,6 +12,8 @@ Thank you for helping improve Dessert Treasurer.
 ```sh
 npm run build:web
 npm run test:build
+npm run check:web
+npm run test:backend
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 npm run test:ui
@@ -21,8 +23,8 @@ npm run test:ui
 
 - Use [Architecture](ARCHITECTURE.md) to find the relevant source file. Do not edit `dist/` or commit generated build output.
 - Keep `frontend/scripts.json` in dependency order. The build combines these files into one classic script to preserve shared state and function hoisting.
-- Keep the app usable without a network connection.
-- Preserve the existing local-first data model.
+- Keep the app usable offline: changes to the books stay marked and upload on the next sync.
+- Keep people, activities and settings on the computer; only the books go to the cloud ledger.
 - Prefer clear Traditional Chinese for user-facing text.
 - Add or update UI tests when a change affects a key workflow.
 
