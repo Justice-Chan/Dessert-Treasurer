@@ -235,12 +235,12 @@ function renderOverview() {
       <span class="bar-track"><i style="width: ${(value / parents[0][1] * 100).toFixed(1)}%"></i></span>
     </div>`).join("") : `<p class="subtle">這個月沒有支出。</p>`);
 
-  const claimPeople = new Map(state.claims.map((claim) => [claim.id, claim.person]));
+  const claimsById = new Map(state.claims.map((claim) => [claim.id, claim]));
   const recent = state.entries.filter(isActiveEntry).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
   setRenderedHtml($("#recentRows"), recent.length ? recent.map((entry) => `
     <tr class="selectable-row" data-select-entry="${entry.id}" tabindex="0" aria-label="開啟 ${escapeHtml(entry.title || entry.child || "未命名紀錄")}">
       <td title="${escapeHtml(entry.date)}">${dateCell(entry.date)}</td>
-      <td>${escapeHtml(entry.parent)} / ${escapeHtml(entry.child)}${entryDetail(entry, claimPeople)}</td>
+      <td>${escapeHtml(entry.parent)} / ${escapeHtml(entry.child)}${entryDetail(entry, claimsById)}</td>
       <td class="num ${amountClass(entry.type)}">${entry.type === "income" ? "+" : "-"}${fmt.format(Number(entry.amount))}</td>
     </tr>`).join("") : `<tr><td colspan="3"><div class="empty">尚未新增收支紀錄。</div></td></tr>`);
 }
@@ -269,11 +269,16 @@ function overviewTodos() {
   return todos;
 }
 
-// The small line under a record's category: a claim payment's claimant, or the record's own
+// The activity a web claim was filed under, kept in its note as 活動／社課：….
+function claimActivity(claim) {
+  return claim?.note?.match(/活動／社課：(.+)/)?.[1].trim() || "";
+}
+
+// The small line under a record's category: a claim payment's claimant and activity, or the record's own
 // name (when it differs from the subcategory) and note.
-function entryDetail(entry, claimPeople) {
+function entryDetail(entry, claimsById) {
   const parts = entry.claimId
-    ? ["報銷付款", claimPeople.get(entry.claimId)]
+    ? ["報銷付款", claimsById.get(entry.claimId)?.person, claimActivity(claimsById.get(entry.claimId))]
     : [entry.title && entry.title !== entry.child ? entry.title : "", entry.note];
   const line = parts.filter(Boolean).map(escapeHtml).join(" · ");
   return line ? `<br><span class="subtle ledger-detail">${line}</span>` : "";
@@ -319,12 +324,17 @@ function renderLedger() {
     figure("all", "淨額", monthEntries, signed(net), net > 0 ? "income" : net < 0 ? "expense" : "")
   ].join(""));
 
+  const claimsById = new Map(state.claims.map((claim) => [claim.id, claim]));
+  const searchText = (entry) => {
+    const claim = entry.claimId && claimsById.get(entry.claimId);
+    return [entry.title, entry.note, entry.parent, entry.child, entry.method, accountName(entry.accountId), claim?.person, claim?.title, claim?.note].join(" ").toLowerCase();
+  };
   const entries = (query && !ranged ? active : monthEntries)
     .filter((entry) => type === "all" || entry.type === type)
     .filter((entry) => parent === "all" || (type === "all"
       ? matchesParentFilter(entry, entry.type, parent)
       : matchesParentFilter(entry, type, parent)))
-    .filter((entry) => !query || [entry.title, entry.note, entry.parent, entry.child, entry.method, accountName(entry.accountId)].join(" ").toLowerCase().includes(query))
+    .filter((entry) => !query || searchText(entry).includes(query))
     .sort((a, b) => b.date.localeCompare(a.date));
 
   const searchTotal = $("#ledgerSearchTotal");
@@ -338,14 +348,13 @@ function renderLedger() {
     searchTotal.textContent = "";
   }
 
-  const claimPeople = new Map(state.claims.map((claim) => [claim.id, claim.person]));
   const empty = !state.entries.length ? "尚未新增收支紀錄。"
     : !query && !monthEntries.length ? (ranged ? "這段期間沒有收支紀錄。" : `${year} 年 ${number} 月沒有收支紀錄。`)
     : "沒有符合條件的收支紀錄。";
   setRenderedHtml($("#ledgerRows"), entries.length ? entries.map((entry) => `
     <tr class="selectable-row" data-select-entry="${entry.id}" tabindex="0" aria-label="開啟 ${escapeHtml(entry.title || entry.child || "未命名紀錄")}">
       <td title="${escapeHtml(entry.date)}">${dateCell(entry.date)}</td>
-      <td>${escapeHtml(entry.parent)} / ${escapeHtml(entry.child)}${entryDetail(entry, claimPeople)}</td>
+      <td>${escapeHtml(entry.parent)} / ${escapeHtml(entry.child)}${entryDetail(entry, claimsById)}</td>
       <td>${escapeHtml(accountName(entry.accountId))}<br><span class="subtle ledger-detail">${escapeHtml(entry.method || "")}</span></td>
       <td class="num ${amountClass(entry.type)}">${entry.type === "income" ? "+" : "-"}${fmt.format(Number(entry.amount))}</td>
       <td class="ledger-actions-cell">${entry.claimId ? "" : `<button type="button" class="danger" data-delete-entry="${entry.id}">刪除</button>`}</td>

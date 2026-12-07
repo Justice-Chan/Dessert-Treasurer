@@ -86,6 +86,19 @@ test("ledger search shows the net total of matching records", async ({ page }) =
   await expect(page.locator('[data-ledger-type="all"]')).toContainText("$0");
 });
 
+test("ledger search finds a claim payment by the claim's activity", async ({ page }) => {
+  await openSection(page, "記帳");
+  await page.evaluate((day) => {
+    const claimId = "8a1f3c2e-0000-4000-8000-000000000001";
+    state.claims = [{ id: claimId, date: day, person: "甲", title: "文具印刷", parent: "行政庶務", child: "文具印刷", amount: 150, status: "paid", paymentDate: day, paymentAccountId: state.accounts[0].id, receipt: "", attachments: [], note: "活動／社課：杜拜巧克力\n網頁申請：a@example.com" }];
+    state.entries = [{ id: "paid-claim", claimId, date: day, type: "expense", title: "報銷：文具印刷", parent: "行政庶務", child: "文具印刷", amount: 150, method: "現金", accountId: state.accounts[0].id, note: "甲｜無憑證註記" }];
+    render();
+  }, date);
+  await page.locator("#ledgerSearch").fill("杜拜");
+  await expect(page.locator("[data-select-entry]")).toHaveCount(1);
+  await expect(page.locator("#ledgerRows")).toContainText("報銷付款 · 甲 · 杜拜巧克力");
+});
+
 test("approved claim payment creates and can revoke its linked expense", async ({ page }) => {
   await openSection(page, "報銷");
   await page.locator("#newClaim").click();
