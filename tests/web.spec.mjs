@@ -29,7 +29,8 @@ function mockBackend(user) {
       version: 1,
       entries: [
         { id: "e1", date: `${month}-01`, type: "income", parent: "社費與會費", child: "補繳", amount: 300, accountId: "cash", note: "林同學", claimId: "" },
-        { id: "e2", date: `${month}-01`, type: "expense", parent: "行政庶務", child: "雜支", amount: 50, accountId: "cash", note: "膠帶", claimId: "" }
+        { id: "e2", date: `${month}-01`, type: "expense", parent: "行政庶務", child: "雜支", amount: 50, accountId: "cash", note: "膠帶", claimId: "" },
+        { id: "e3", date: "2025-10-03", type: "expense", parent: "行政庶務", child: "雜支", amount: 90, accountId: "cash", note: "甲｜無憑證註記", claimId: "c9", activity: "杜拜巧克力" }
       ],
       accounts: [
         { id: "cash", name: "現金", type: "cash", openingDate: "2026-01-01", openingBalance: 1000, deletedAt: "" },
@@ -125,6 +126,16 @@ test("the ledger page shows the backend's figures, groups by day and filters", a
   // No month after this one, and none before the first the backend sent.
   await expect(page.locator("#ledgerNext")).toBeDisabled();
   await expect(page.locator("#ledgerPrev")).toBeDisabled();
+});
+
+test("the ledger search covers every month and finds a claim payment by its activity", async ({ page }) => {
+  await openDashboard(page, treasurer, "ledger");
+  await page.locator("#ledgerSearch").fill("杜拜");
+  await expect(page.locator("#ledgerCount")).toHaveText("1 筆 · −$90");
+  await expect(page.locator(".ledger-day")).toContainText("2025/10/3");
+  await expect(page.locator("#ledgerList")).toContainText("報銷付款 · 甲 · 杜拜巧克力 · 現金");
+  await page.locator("#ledgerSearch").fill("");
+  await expect(page.locator("#ledgerCount")).toHaveText("2 筆");
 });
 
 test("adding and deleting an entry goes through the backend", async ({ page }) => {

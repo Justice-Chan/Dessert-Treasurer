@@ -63,19 +63,25 @@ function renderLedger() {
   $("#ledgerLocked").hidden = !isLockedDate(monthEndOf(ledgerMonth));
 
   const monthEntries = ledger.entries.filter((entry) => entry.date.startsWith(ledgerMonth));
+  // A search looks through every month, a claim payment by its claim's activity too.
+  const query = $("#ledgerSearch").value.trim().toLowerCase();
+  const matches = (entry) => [entry.parent, entry.child, entry.note, entry.activity, accountName(entry.accountId)].join(" ").toLowerCase().includes(query);
 
-  const entries = monthEntries.filter((entry) => !ledgerFilter || entry.type === ledgerFilter)
+  const entries = (query ? ledger.entries.filter(matches) : monthEntries)
+    .filter((entry) => !ledgerFilter || entry.type === ledgerFilter)
     .sort((a, b) => b.date.localeCompare(a.date));
   document.querySelectorAll("[data-ledger-filter]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.ledgerFilter === ledgerFilter)));
-  $("#ledgerCount").textContent = `${entries.length} 筆`;
+  const total = entries.reduce((sum, entry) => sum + (entry.type === "income" ? entry.amount : -entry.amount), 0);
+  $("#ledgerCount").textContent = query ? `${entries.length} 筆 · ${signed(total)}` : `${entries.length} 筆`;
   // One group per day, newest first, under a header that stays in view while its day scrolls by.
   const days = [...new Set(entries.map((entry) => entry.date))];
   $("#ledgerList").replaceChildren(...days.map((date) => {
     const dayEntries = entries.filter((entry) => entry.date === date);
     const dayNet = dayEntries.reduce((sum, entry) => sum + (entry.type === "income" ? entry.amount : -entry.amount), 0);
-    const [, month, day] = date.split("-").map(Number);
+    const [year, month, day] = date.split("-").map(Number);
     const head = element("div", "ledger-day");
-    head.append(element("span", "", `${month}/${day} 週${weekdays[new Date(`${date}T00:00:00Z`).getUTCDay()]}`), element("span", "", signed(dayNet)));
+    const label = `${year === Number(localToday().slice(0, 4)) ? "" : `${year}/`}${month}/${day}`;
+    head.append(element("span", "", `${label} 週${weekdays[new Date(`${date}T00:00:00Z`).getUTCDay()]}`), element("span", "", signed(dayNet)));
     const rows = element("ul", "claims review-claims");
     rows.append(...dayEntries.map(entryRow));
     const group = element("li");
@@ -83,7 +89,7 @@ function renderLedger() {
     return group;
   }));
   $("#ledgerEmpty").hidden = entries.length > 0;
-  $("#ledgerEmpty").textContent = monthEntries.length ? "沒有符合的紀錄。" : "這個月還沒有收支紀錄。";
+  $("#ledgerEmpty").textContent = query || monthEntries.length ? "沒有符合的紀錄。" : "這個月還沒有收支紀錄。";
 }
 
 // The date is in the day's header, so a row shows only where the money went and why.
@@ -92,7 +98,8 @@ function entryRow(entry) {
   row.type = "button";
   const top = element("div", "claim-line");
   top.append(element("span", "", `${entry.parent} / ${entry.child}`), element("strong", `claim-amount ${entry.type}`, signed(entry.type === "income" ? entry.amount : -entry.amount)));
-  const meta = element("div", "claim-meta", [entry.claimId ? "報銷付款" : "", accountName(entry.accountId), entry.note].filter(Boolean).join(" · "));
+  const details = entry.claimId ? ["報銷付款", entry.note.split("｜")[0], entry.activity, accountName(entry.accountId)] : [accountName(entry.accountId), entry.note];
+  const meta = element("div", "claim-meta", details.filter(Boolean).join(" · "));
   const body = element("div", "review-row-body");
   body.append(top, meta);
   row.append(body, element("span", "chevron", "›"));

@@ -560,3 +560,6 @@ button.file-remove:hover, button.file-remove:focus-visible { color: var(--error)
 .claim-form .form-head + * { margin-top: 4px; }
 button.text-danger { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; margin-right: -12px; border: 0; border-radius: 999px; color: var(--error); font-size: 0.875rem; font-weight: 600; }
 button.text-danger:hover, button.text-danger:focus-visible { background: color-mix(in srgb, var(--error) 10%, transparent); }
+
+/* 記帳's search sits under the list's heading and covers every month. */
+.ledger-search { width: 100%; margin: 4px 0 12px; }

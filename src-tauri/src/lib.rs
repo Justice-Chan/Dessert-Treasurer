@@ -30,6 +30,8 @@ const AUTO_BACKUP_FOLDER: &str = "甜點社總務備份";
 const RESTORE_POINT_PREFIX: &str = "甜點社還原前備份_";
 // A copy of the books as they stood before the move to one row per record, kept beside the database.
 const PRE_RECORDS_COPY: &str = "state-before-records.json";
+// The copy goes once the new layout has been in use this long.
+const PRE_RECORDS_KEEP: std::time::Duration = std::time::Duration::from_secs(30 * 24 * 60 * 60);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -143,6 +145,7 @@ impl AppStorage {
             )
             .map_err(error_text)?;
         move_to_records(&mut connection, &root_dir)?;
+        remove_if_older(&root_dir.join(PRE_RECORDS_COPY), PRE_RECORDS_KEEP);
         Ok(Self {
             connection: Mutex::new(connection),
             attachments_dir,
@@ -654,6 +657,18 @@ fn move_to_records(connection: &mut Connection, root_dir: &Path) -> Result<(), S
         .execute("UPDATE app_state SET payload = '{}' WHERE id = 1", [])
         .map_err(error_text)?;
     transaction.commit().map_err(error_text)
+}
+
+// Deletes the file when it was last written longer ago than age; a missing file is left alone.
+fn remove_if_older(path: &Path, age: std::time::Duration) {
+    let old = fs::metadata(path)
+        .and_then(|metadata| metadata.modified())
+        .ok()
+        .and_then(|modified| modified.elapsed().ok())
+        .is_some_and(|elapsed| elapsed > age);
+    if old {
+        let _ = fs::remove_file(path);
+    }
 }
 
 fn error_text(error: impl std::fmt::Display) -> String {
@@ -1186,6 +1201,29 @@ mod tests {
             AppStorage::open(root.clone()).expect("open test store"),
             root,
         )
+    }
+
+    #[test]
+    fn the_copy_from_the_move_goes_after_thirty_days() {
+        let root = std::env::temp_dir().join(format!(
+            "dessert-treasurer-copy-{}",
+            TEST_STORE_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&root).expect("root");
+        let copy = root.join(PRE_RECORDS_COPY);
+        fs::write(&copy, "{}").expect("copy");
+        remove_if_older(&copy, PRE_RECORDS_KEEP);
+        assert!(copy.exists());
+        let month_ago =
+            std::time::SystemTime::now() - PRE_RECORDS_KEEP - std::time::Duration::from_secs(60);
+        fs::File::options()
+            .write(true)
+            .open(&copy)
+            .and_then(|file| file.set_modified(month_ago))
+            .expect("age the copy");
+        remove_if_older(&copy, PRE_RECORDS_KEEP);
+        assert!(!copy.exists());
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

@@ -207,7 +207,7 @@ async function upsertClaim(event) {
       amount: record.amount,
       method: account?.type === "cash" ? "現金" : "轉帳",
       accountId: record.paymentAccountId || syncedEntry.accountId,
-      note: `${record.person}｜${record.receipt || "無憑證註記"}`
+      note: claimPaymentNote(record)
     });
   }
 
@@ -258,7 +258,7 @@ function payClaim(event) {
     amount: Number(claim.amount),
     method: account.type === "cash" ? "現金" : "轉帳",
     accountId,
-    note: `${claim.person}｜${claim.receipt || "無憑證註記"}`
+    note: claimPaymentNote(claim)
   });
   if (!state.entries.some((entry) => entry.id === paymentEntry.id)) state.entries.push(paymentEntry);
   claim.status = "paid";

@@ -98,6 +98,18 @@ function claimNote(remote) {
   ].filter(Boolean).join("\n");
 }
 
+// The activity a web claim was filed under, kept in its note as 活動／社課：….
+function claimActivity(claim) {
+  const match = /活動／社課：(.+)/.exec((claim && claim.note) || "");
+  return match ? match[1].trim() : "";
+}
+
+// A claim payment's note: who was paid, the claim's activity and its receipt. The app writes the same.
+function claimPaymentNote(claim) {
+  const activity = claimActivity(claim);
+  return [claim.person, activity && `活動：${activity}`, claim.receipt || "無憑證註記"].filter(Boolean).join("｜");
+}
+
 // A sheet claim as the ledger keeps it. 已付款 alone is not a payment: the payment needs a date
 // and an account, so until one is recorded the claim stays approved and carries webPaid.
 function ledgerClaim(remote) {
@@ -155,7 +167,7 @@ function mergeSheetClaims(ledger, remoteClaims = sheetClaims()) {
       fields.forEach((field) => { claim[field] = fresh[field]; });
       // A paid claim's ledger expense carries its category, so keep the two in step.
       const entry = claim.status === "paid" && ledger.entries.find((item) => item.claimId === claim.id);
-      if (entry) Object.assign(entry, { parent: claim.parent, child: claim.child, title: `報銷：${claim.title}` });
+      if (entry) Object.assign(entry, { parent: claim.parent, child: claim.child, title: `報銷：${claim.title}`, note: claimPaymentNote(claim) });
     }
     claim.webPaid = remote.status === STATUS_PAID && claim.status !== "paid";
   });
@@ -349,12 +361,14 @@ function missingLedger() {
 // What the web's ledger page and payment form need: no QR images, bank numbers or people.
 function ledgerView(doc) {
   const ledger = doc.ledger;
+  const claimsById = new Map(ledger.claims.map((claim) => [claim.id, claim]));
   return {
     version: doc.version,
     savedAt: doc.savedAt,
     entries: activeEntries(ledger).map((entry) => ({
       id: entry.id, date: entry.date, type: entry.type, parent: entry.parent, child: entry.child,
-      amount: Number(entry.amount), accountId: entry.accountId, note: entry.note || "", claimId: entry.claimId || ""
+      amount: Number(entry.amount), accountId: entry.accountId, note: entry.note || "", claimId: entry.claimId || "",
+      activity: entry.claimId ? claimActivity(claimsById.get(entry.claimId)) : ""
     })),
     accounts: ledger.accounts.map((account) => ({
       id: account.id, name: account.name, type: account.type, openingDate: account.openingDate || "",
@@ -517,7 +531,7 @@ function payClaim(user, payload) {
         amount: Number(claim.amount),
         method: account.type === "cash" ? "現金" : "轉帳",
         accountId: account.id,
-        note: `${claim.person}｜${claim.receipt || "無憑證註記"}`
+        note: claimPaymentNote(claim)
       });
       Object.assign(claim, { status: "paid", paymentDate: date, paymentAccountId: account.id, webPaid: false });
     }, { merge: true });

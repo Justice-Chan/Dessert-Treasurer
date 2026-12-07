@@ -170,6 +170,17 @@ function defaultAccounts() {
   ];
 }
 
+// The activity a web claim was filed under, kept in its note as 活動／社課：….
+function claimActivity(claim) {
+  return claim?.note?.match(/活動／社課：(.+)/)?.[1].trim() || "";
+}
+
+// A claim payment's note: who was paid, the claim's activity and its receipt.
+function claimPaymentNote(claim) {
+  const activity = claimActivity(claim);
+  return [claim.person, activity && `活動：${activity}`, claim.receipt || "無憑證註記"].filter(Boolean).join("｜");
+}
+
 function normalizeState(saved = {}) {
   const accounts = Array.isArray(saved.accounts) && saved.accounts.length
     ? saved.accounts.map((account) => ({
@@ -231,7 +242,7 @@ function normalizeState(saved = {}) {
       amount: Number(claim.amount),
       method: accounts.find((account) => account.id === accountId)?.type === "cash" ? "現金" : "轉帳",
       accountId,
-      note: `${claim.person}｜${claim.receipt || "無憑證註記"}`
+      note: claimPaymentNote(claim)
     });
   });
   const trash = Array.isArray(saved.trash) ? saved.trash.map((item) => ({

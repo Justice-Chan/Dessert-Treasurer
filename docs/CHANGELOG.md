@@ -4,6 +4,9 @@ All notable user-facing changes are recorded here.
 
 ## Unreleased
 
+- The web's 記帳 page has a search covering every month, which also finds a claim payment by its claim's activity; it shows the count and net of what it found, and claim payments show who was paid and the activity instead of receipt links.
+- A claim payment's expense notes the claim's activity (甲｜活動：杜拜巧克力｜receipt), in the app and on the web, so CSV and PDF reports show it too; existing payments take it on the next sync.
+- The copy kept when data moved to one row per record (state-before-records.json) is deleted 30 days after it was written.
 - The monthly backup remembers its folder by id, so renaming or moving 備份 in Drive no longer starts a second folder.
 - 記帳's search also finds a claim payment by its claim's activity, applicant and note, and the row names the activity under the category (報銷付款 · 甲 · 杜拜巧克力).
 

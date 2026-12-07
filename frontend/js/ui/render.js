@@ -269,11 +269,6 @@ function overviewTodos() {
   return todos;
 }
 
-// The activity a web claim was filed under, kept in its note as 活動／社課：….
-function claimActivity(claim) {
-  return claim?.note?.match(/活動／社課：(.+)/)?.[1].trim() || "";
-}
-
 // The small line under a record's category: a claim payment's claimant and activity, or the record's own
 // name (when it differs from the subcategory) and note.
 function entryDetail(entry, claimsById) {

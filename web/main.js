@@ -89,6 +89,7 @@ $("#claimForm").addEventListener("submit", submitClaim);
 $("#ledgerPrev").addEventListener("click", () => stepLedgerMonth(-1));
 $("#ledgerNext").addEventListener("click", () => stepLedgerMonth(1));
 $("#newEntry").addEventListener("click", () => openEntryForm());
+$("#ledgerSearch").addEventListener("input", renderLedger);
 document.querySelectorAll("[data-ledger-filter]").forEach((button) => button.addEventListener("click", () => filterLedger(button.dataset.ledgerFilter)));
 // Sticky headers sit just under the top bar, whose height differs between phone and computer.
 const measureTopbar = () => document.documentElement.style.setProperty("--topbar", `${document.querySelector(".topbar").offsetHeight}px`);
