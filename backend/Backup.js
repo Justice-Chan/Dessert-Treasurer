@@ -3,15 +3,34 @@
 // ---- Monthly backup ----
 
 const BACKUP_FOLDER = "備份";
+const BACKUP_FOLDER_PROPERTY = "BACKUP_FOLDER_ID";
 const BACKUP_KEEP = 12;
 
-// Copies the whole spreadsheet, and the shared ledger once it exists, into 備份 in the ledger folder
-// (LEDGER_FOLDER_ID, else the receipts folder), then keeps only the newest BACKUP_KEEP copies of each. Runs on the 1st of each month once
-// setupMonthlyBackup has been run. Older copies go to the Drive trash, recoverable for 30 days.
-function monthlyBackup() {
+// The backup folder is remembered by id, so renaming or moving it in Drive keeps the backups
+// together. The first time, it is the folder named 備份 in the ledger folder, made if missing.
+function backupFolder() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty(BACKUP_FOLDER_PROPERTY);
+  if (id) {
+    try {
+      const folder = DriveApp.getFolderById(id);
+      if (!folder.isTrashed()) return folder;
+    } catch (error) {
+      console.error(error);
+    }
+  }
   const root = ledgerFolder();
   const existing = root.getFoldersByName(BACKUP_FOLDER);
   const folder = existing.hasNext() ? existing.next() : root.createFolder(BACKUP_FOLDER);
+  props.setProperty(BACKUP_FOLDER_PROPERTY, folder.getId());
+  return folder;
+}
+
+// Copies the whole spreadsheet, and the shared ledger once it exists, into the backup folder, then
+// keeps only the newest BACKUP_KEEP copies of each. Runs on the 1st of each month once
+// setupMonthlyBackup has been run. Older copies go to the Drive trash, recoverable for 30 days.
+function monthlyBackup() {
+  const folder = backupFolder();
   const date = Utilities.formatDate(new Date(), TIME_ZONE, "yyyy-MM-dd");
   const sheetName = `${spreadsheet().getName()} 備份`;
   DriveApp.getFileById(property("SHEET_ID")).makeCopy(`${sheetName} ${date}`, folder);

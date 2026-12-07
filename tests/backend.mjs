@@ -257,6 +257,30 @@ test("only the newest twelve copies of a backup are kept", async () => {
   assert.deepEqual(files.filter((file) => file.trashed).map((file) => file.name), ["甜點社帳本 備份 0", "甜點社帳本 備份 1"]);
 });
 
+test("the backup folder is remembered by id, so renaming it keeps the backups together", async () => {
+  const { run } = await loadBackend();
+  const props = { DRIVE_FOLDER_ID: "root" };
+  const backups = folder("備份", "b1");
+  const root = folder("ledger", "root", [backups]);
+  const byId = { root, b1: backups };
+  const global = run("globalThis");
+  global.PropertiesService = { getScriptProperties: () => ({ getProperty: (name) => props[name] || null, setProperty: (name, value) => { props[name] = value; } }) };
+  global.DriveApp = { getFolderById: (id) => byId[id] };
+  const backupFolder = run("backupFolder");
+
+  assert.equal(backupFolder().getId(), "b1");
+  assert.equal(props.BACKUP_FOLDER_ID, "b1");
+  // Renamed in Drive: the name no longer matches, the id still does.
+  byId.b1 = folder("備份（每月快照）", "b1");
+  root.getFoldersByName = () => iterate([]);
+  assert.equal(backupFolder().getName(), "備份（每月快照）");
+  assert.deepEqual([...root.created], []);
+  // Trashed: a new 備份 is made and remembered.
+  byId.b1.trashed = true;
+  assert.equal(backupFolder().getName(), "備份");
+  assert.equal(props.BACKUP_FOLDER_ID, "new-備份");
+});
+
 test("a withdrawn claim leaves the ledger at once, unless it was paid", async () => {
   const { run, store } = await loadLedgerBackend();
   run("writeLedger")({ ...emptyLedger(), claims: [{ id: id(1), status: "pending" }, { id: id(2), status: "paid" }] }, 1);

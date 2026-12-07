@@ -6,7 +6,8 @@
 //   DRIVE_FOLDER_ID  Drive folder holding the monthly (YYYY-MM) receipt folders
 //   SYNC_SECRET      Long random string the desktop app sends with syncLedger
 //   LEDGER_FOLDER_ID Optional folder for the shared ledger and the monthly reports (else DRIVE_FOLDER_ID)
-// LEDGER_FILE_ID is written by the script when the app first uploads the shared ledger (Ledger.js).
+// LEDGER_FILE_ID is written by the script when the app first uploads the shared ledger (Ledger.js), and
+// BACKUP_FOLDER_ID when the monthly backup first finds or makes its folder (Backup.js).
 //
 // 權限表 is maintained by hand: email, position (職位), name and a free-text note the script never reads.
 // Position 總務 gets the treasurer's rights; any other position is an officer. The other tabs are created
@@ -163,6 +164,8 @@ function checkSetup() {
       if (!ScriptApp.getProjectTriggers().some((trigger) => trigger.getHandlerFunction() === "monthlyBackup")) throw new Error("請執行 setupMonthlyBackup");
       return "OK";
     },
+    // Also records the folder's id, so it can be renamed or moved from then on.
+    "每月備份資料夾": () => backupFolder().getName(),
     "每月月結報表已排程": () => {
       if (!ScriptApp.getProjectTriggers().some((trigger) => trigger.getHandlerFunction() === "monthlyReport")) throw new Error("請執行 setupMonthlyReport");
       return "OK";

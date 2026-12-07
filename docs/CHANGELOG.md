@@ -4,6 +4,7 @@ All notable user-facing changes are recorded here.
 
 ## Unreleased
 
+- The monthly backup remembers its folder by id, so renaming or moving 備份 in Drive no longer starts a second folder.
 - 記帳's search also finds a claim payment by its claim's activity, applicant and note, and the row names the activity under the category (報銷付款 · 甲 · 杜拜巧克力).
 
 ## 0.3.0 - 2026-11-28
