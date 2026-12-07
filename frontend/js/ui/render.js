@@ -243,6 +243,17 @@ function renderOverview() {
       <td>${escapeHtml(entry.parent)} / ${escapeHtml(entry.child)}${entryDetail(entry, claimsById)}</td>
       <td class="num ${amountClass(entry.type)}">${entry.type === "income" ? "+" : "-"}${fmt.format(Number(entry.amount))}</td>
     </tr>`).join("") : `<tr><td colspan="3"><div class="empty">尚未新增收支紀錄。</div></td></tr>`);
+  requestAnimationFrame(fitRecentRows);
+}
+
+// The latest records share the month card's height: only the rows that fit whole are shown.
+function fitRecentRows() {
+  const wrap = $("#overview .overview-recent .table-wrap");
+  if (!wrap?.offsetParent) return;
+  const rows = [...$("#recentRows").rows];
+  rows.forEach((row) => { row.hidden = false; });
+  const bottom = wrap.getBoundingClientRect().bottom;
+  rows.forEach((row, index) => { row.hidden = index > 0 && row.getBoundingClientRect().bottom > bottom + 1; });
 }
 
 // Each to-do opens the page that settles it: claims to review or pay, activity fees still owed
@@ -322,7 +333,7 @@ function renderLedger() {
   const claimsById = new Map(state.claims.map((claim) => [claim.id, claim]));
   const searchText = (entry) => {
     const claim = entry.claimId && claimsById.get(entry.claimId);
-    return [entry.title, entry.note, entry.parent, entry.child, entry.method, accountName(entry.accountId), claim?.person, claim?.title, claim?.note].join(" ").toLowerCase();
+    return [entry.title, entry.note, entry.parent, entry.child, entry.method, accountName(entry.accountId), claim?.person, claim?.title, claim?.note, claimActivity(claim)].join(" ").toLowerCase();
   };
   const entries = (query && !ranged ? active : monthEntries)
     .filter((entry) => type === "all" || entry.type === type)
@@ -381,7 +392,7 @@ function dateCell(date) {
 
 // A small second line under the category: the receipt links (or note) and attachments.
 function claimReceiptLine(claim) {
-  const parts = [claim.receipt ? claimReceiptMarkup(claim.receipt) : "", claim.attachments?.length ? `${claim.attachments.length} 個附件` : ""].filter(Boolean);
+  const parts = [escapeHtml(claimActivity(claim)), claim.receipt ? claimReceiptMarkup(claim.receipt) : "", claim.attachments?.length ? `${claim.attachments.length} 個附件` : ""].filter(Boolean);
   return parts.length ? `<br><span class="subtle claim-receipt">${parts.join(" · ")}</span>` : "";
 }
 
@@ -410,7 +421,7 @@ function renderClaims() {
     .filter((claim) => matchesParentFilter(claim, "expense", parent))
     .filter((claim) => !dateFrom || claim.date >= dateFrom)
     .filter((claim) => !dateTo || claim.date <= dateTo)
-    .filter((claim) => !query || [claim.person, claim.title, claim.receipt, claim.note, claim.parent, claim.child].join(" ").toLowerCase().includes(query))
+    .filter((claim) => !query || [claim.person, claim.title, claim.receipt, claim.note, claimActivity(claim), claim.parent, claim.child].join(" ").toLowerCase().includes(query))
     .sort((a, b) => b.date.localeCompare(a.date));
 
   const searchTotal = $("#claimSearchTotal");

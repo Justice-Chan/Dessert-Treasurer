@@ -99,6 +99,44 @@ test("ledger search finds a claim payment by the claim's activity", async ({ pag
   await expect(page.locator("#ledgerRows")).toContainText("報銷付款 · 甲 · 杜拜巧克力");
 });
 
+test("a claim's activity shows in the list and follows its payment into the ledger", async ({ page }) => {
+  await openSection(page, "報銷");
+  await page.locator("#newClaim").click();
+  await page.locator("#claimDate").fill(date);
+  await page.locator("#claimPerson").fill("測試社員");
+  await page.locator("#claimActivity").fill("杜拜巧克力");
+  await page.locator("#claimParent").selectOption("活動與課程");
+  await page.locator("#claimChild").selectOption("場地費");
+  await page.locator("#claimAmount").fill("300");
+  await page.locator("#claimStatus").selectOption("approved");
+  await page.locator("#claimSubmit").click();
+  await expect(page.locator("#claimRows")).toContainText("杜拜巧克力");
+
+  await page.getByRole("button", { name: "付款", exact: true }).click();
+  await page.locator("#claimPaymentDate").fill(date);
+  await page.getByRole("button", { name: "確認付款" }).click();
+  expect(await page.evaluate(() => state.entries.find((entry) => entry.claimId)?.note)).toBe("測試社員｜活動：杜拜巧克力｜無憑證註記");
+  await openSection(page, "記帳");
+  await page.locator("#ledgerSearch").fill("杜拜");
+  await expect(page.locator("#ledgerRows")).toContainText("報銷付款 · 測試社員 · 杜拜巧克力");
+});
+
+test("the overview's latest records show only whole rows", async ({ page }) => {
+  await page.evaluate(() => {
+    state.entries = Array.from({ length: 12 }, (_, i) => ({ id: `fit-${i}`, date: today(), type: "expense", title: "雜支", parent: "行政庶務", child: "雜支", amount: 10 + i, method: "現金", accountId: state.accounts[0].id, note: "" }));
+    render();
+  });
+  await page.waitForTimeout(100);
+  const fit = await page.evaluate(() => {
+    const bottom = document.querySelector("#overview .overview-recent .table-wrap").getBoundingClientRect().bottom;
+    const rows = [...document.querySelectorAll("#recentRows tr")];
+    return { shown: rows.filter((row) => !row.hidden).length, overflow: rows.filter((row) => !row.hidden && row.getBoundingClientRect().bottom > bottom + 1).length };
+  });
+  expect(fit.shown).toBeGreaterThan(0);
+  expect(fit.shown).toBeLessThan(12);
+  expect(fit.overflow).toBe(0);
+});
+
 test("approved claim payment creates and can revoke its linked expense", async ({ page }) => {
   await openSection(page, "報銷");
   await page.locator("#newClaim").click();

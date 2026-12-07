@@ -140,7 +140,7 @@
                 <select id="claimParentFilter" aria-label="主項目">
                   <option value="all">全部主項目</option>
                 </select>
-                <input id="claimSearch" placeholder="搜尋申請人、用途、憑證" aria-label="搜尋報銷申請">
+                <input id="claimSearch" placeholder="搜尋申請人、活動、憑證" aria-label="搜尋報銷申請">
                 <label class="compact-label"><span>起始日期</span><span class="date-control with-clear" data-date-control><input id="claimDateFrom" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" autocomplete="off"><button type="button" class="date-picker-trigger" aria-label="選擇報銷起始日期" title="選擇日期"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg></button><button type="button" class="clear-date" data-clear-date="claimDateFrom">清空</button><input class="native-date-picker" type="date" tabindex="-1" aria-hidden="true"></span></label>
                 <label class="compact-label"><span>結束日期</span><span class="date-control with-clear" data-date-control><input id="claimDateTo" type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" autocomplete="off"><button type="button" class="date-picker-trigger" aria-label="選擇報銷結束日期" title="選擇日期"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg></button><button type="button" class="clear-date" data-clear-date="claimDateTo">清空</button><input class="native-date-picker" type="date" tabindex="-1" aria-hidden="true"></span></label>
               </div>
@@ -601,6 +601,11 @@
         <div class="field">
           <label for="claimPerson">申請人</label>
           <input id="claimPerson" required placeholder="姓名">
+        </div>
+        <div class="field full">
+          <label for="claimActivity">活動</label>
+          <input id="claimActivity" list="claimActivityOptions" maxlength="40" autocomplete="off" placeholder="選擇或輸入活動，可留空">
+          <datalist id="claimActivityOptions"></datalist>
         </div>
         <div class="field">
           <label for="claimParent">主項目</label>

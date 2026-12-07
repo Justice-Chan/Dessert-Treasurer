@@ -63,6 +63,10 @@ function resetClaimForm() {
   $("#claimPaidOption").hidden = true;
   setDateValue("claimDate", today());
   setCategoryEditor("claim", "expense", "", "");
+  // The activity list offers the app's activities, newest first; any other name can be typed.
+  setRenderedHtml($("#claimActivityOptions"), [...new Set([...state.activities].sort((a, b) => String(b.date).localeCompare(String(a.date))).map((activity) => activity.name))]
+    .map((name) => `<option value="${escapeHtml(name)}"></option>`).join(""));
+  $("#claimActivity").title = "";
   $("#claimFiles").value = "";
   $("#claimFilesName").textContent = "尚未選取附件";
   $("#claimAttachmentList").innerHTML = "";
@@ -92,6 +96,7 @@ function selectClaim(claim) {
   $("#claimCancel").textContent = readOnly ? "關閉" : "取消";
   setDateValue("claimDate", claim.date);
   $("#claimPerson").value = claim.person;
+  $("#claimActivity").value = claimActivity(claim);
   setCategoryEditor("claim", "expense", claim.parent, claim.child);
   $("#claimAmount").value = claim.amount;
   $("#claimPaidOption").hidden = claim.status !== "paid";
@@ -100,6 +105,11 @@ function selectClaim(claim) {
   $("#claimReceipt").value = claim.receipt;
   $("#claimNote").value = claim.note;
   renderClaimAttachmentList(claim);
+  // A web claim's activity is set on the web; the next sync would undo a change made here.
+  if (claim.source === "web") {
+    $("#claimActivity").disabled = true;
+    $("#claimActivity").title = "活動由報帳網站管理";
+  }
   if (readOnly) {
     $$("#claimForm input:not([type=hidden]), #claimForm select, #claimForm textarea, #claimForm .date-picker-trigger").forEach((control) => { control.disabled = true; });
   }
@@ -181,8 +191,10 @@ async function upsertClaim(event) {
     paymentAccountId: existing?.status === "paid" ? existing.paymentAccountId : "",
     receipt: $("#claimReceipt").value.trim(),
     attachments: existing?.attachments || [],
-    note: $("#claimNote").value.trim()
+    note: $("#claimNote").value.trim(),
+    activity: existing?.source === "web" ? claimActivity(existing) : $("#claimActivity").value.trim()
   };
+  if (existing?.source) record.source = existing.source;
   if (!isValidDateValue(record.date) || !record.person || !record.amount) return toast("請填完整日期、申請人與金額。");
   if (isMonthLocked(record.date) || (existing && isMonthLocked(existing.date)) || (syncedEntry && affectsLockedBalance(syncedEntry.date))) return toast("這筆資料會影響已鎖定月份，請先到「對帳」解鎖。");
   let newAttachments = [];

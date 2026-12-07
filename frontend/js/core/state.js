@@ -170,9 +170,10 @@ function defaultAccounts() {
   ];
 }
 
-// The activity a web claim was filed under, kept in its note as 活動／社課：….
+// The activity a claim was filed under: its own field, or for a web claim synced before that field,
+// the 活動／社課：… line of its note.
 function claimActivity(claim) {
-  return claim?.note?.match(/活動／社課：(.+)/)?.[1].trim() || "";
+  return claim?.activity || claim?.note?.match(/活動／社課：(.+)/)?.[1].trim() || "";
 }
 
 // A claim payment's note: who was paid, the claim's activity and its receipt.

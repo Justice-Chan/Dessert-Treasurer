@@ -125,7 +125,7 @@ function ledgerCsvRows() {
 }
 
 function claimsCsvRows() {
-  return [["申請日期", "申請人", "用途", "主項目", "副項目", "金額", "狀態", "憑證", "附件", "備註"], ...state.claims.map((claim) => [claim.date, claim.person, claim.title, claim.parent, claim.child, claim.amount, statusText[claim.status], claim.receipt, (claim.attachments || []).map((attachment) => attachment.name).join("、"), claim.note])];
+  return [["申請日期", "申請人", "活動", "用途", "主項目", "副項目", "金額", "狀態", "憑證", "附件", "備註"], ...state.claims.map((claim) => [claim.date, claim.person, claimActivity(claim), claim.title, claim.parent, claim.child, claim.amount, statusText[claim.status], claim.receipt, (claim.attachments || []).map((attachment) => attachment.name).join("、"), claim.note])];
 }
 
 // A full JSON copy for restoring or handing over; the automatic backup writes the same content.

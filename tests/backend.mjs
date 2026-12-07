@@ -226,6 +226,7 @@ test("paying a claim on the web books the expense, and leaving 已付款 takes i
   // The expense notes who was paid and the claim's activity, and the web's view carries the activity.
   assert.equal(store.doc.ledger.entries[0].note, "幹部1｜活動：社課｜無憑證註記");
   assert.equal(view.entries[0].activity, "社課");
+  assert.equal(store.doc.ledger.claims[0].activity, "社課");
   assert.deepEqual(plain(store.statuses), [[id(1), "已付款"]]);
   assert.throws(() => call("payClaim", { id: id(1), date: "2026-11-05", accountId: "cash" }), /已經記錄付款/);
   run("revokePayment")(id(1), "已核准");

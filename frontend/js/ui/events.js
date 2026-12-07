@@ -781,6 +781,9 @@ function bindEvents() {
   let listScrollResizeFrame;
   window.addEventListener("resize", () => {
     cancelAnimationFrame(listScrollResizeFrame);
-    listScrollResizeFrame = requestAnimationFrame(syncScrollableLists);
+    listScrollResizeFrame = requestAnimationFrame(() => {
+      syncScrollableLists();
+      fitRecentRows();
+    });
   });
 }

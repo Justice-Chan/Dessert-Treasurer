@@ -134,7 +134,7 @@ Acceptance records include Windows and WebView2 versions, display scaling, insta
 2. Record user-facing changes in [Changelog](CHANGELOG.md).
 3. Install dependencies, run the checks above and build the relevant platform package.
 4. Verify export, restore and the saved monthly PDF with synthetic data. Complete Windows acceptance testing for a Windows release.
-5. Retake the README screenshots in `docs/images/` with made-up records if the pages changed.
+5. If the pages changed, retake the README screenshots: run `node scripts/dev-server.mjs`, then `node scripts/readme-screenshots.mjs`, which writes `docs/images/` from made-up records.
 6. Ensure commits, screenshots and packages contain no real databases, receipts, backups, account details, member information or private spreadsheet links.
 7. Publish the release assets, then update the download links in the README and User guide.
 

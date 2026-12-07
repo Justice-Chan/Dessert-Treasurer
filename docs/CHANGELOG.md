@@ -4,6 +4,9 @@ All notable user-facing changes are recorded here.
 
 ## Unreleased
 
+- Claims have an 活動 field in the app, chosen from the app's activities or typed. Web claims carry the activity they were filed under; the 報銷 list shows it under the category, and searches and the claims CSV include it.
+- 總覽's latest records show only the rows that fit whole beside the month card.
+- `scripts/readme-screenshots.mjs` retakes the README screenshots from made-up records.
 - The web's 記帳 page has a search covering every month, which also finds a claim payment by its claim's activity; it shows the count and net of what it found, and claim payments show who was paid and the activity instead of receipt links.
 - A claim payment's expense notes the claim's activity (甲｜活動：杜拜巧克力｜receipt), in the app and on the web, so CSV and PDF reports show it too; existing payments take it on the next sync.
 - The copy kept when data moved to one row per record (state-before-records.json) is deleted 30 days after it was written.

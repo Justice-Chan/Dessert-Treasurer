@@ -98,8 +98,10 @@ function claimNote(remote) {
   ].filter(Boolean).join("\n");
 }
 
-// The activity a web claim was filed under, kept in its note as 活動／社課：….
+// The activity a claim was filed under: its own field, or the 活動／社課：… line of its note for
+// one synced before the field existed. The app reads it the same way.
 function claimActivity(claim) {
+  if (claim && claim.activity) return claim.activity;
   const match = /活動／社課：(.+)/.exec((claim && claim.note) || "");
   return match ? match[1].trim() : "";
 }
@@ -128,7 +130,8 @@ function ledgerClaim(remote) {
     paymentAccountId: "",
     receipt: remote.receiptLinks.join(" "),
     attachments: [],
-    note: claimNote(remote)
+    note: claimNote(remote),
+    activity: remote.activity || ""
   };
 }
 
@@ -162,8 +165,8 @@ function mergeSheetClaims(ledger, remoteClaims = sheetClaims()) {
       ledger.claims.push(claim);
     } else {
       const fields = claim.status === "paid"
-        ? ["date", "parent", "child", "title", "note", "receipt"]
-        : ["date", "amount", "parent", "child", "title", "note", "receipt", "status"];
+        ? ["date", "parent", "child", "title", "note", "receipt", "activity"]
+        : ["date", "amount", "parent", "child", "title", "note", "receipt", "status", "activity"];
       fields.forEach((field) => { claim[field] = fresh[field]; });
       // A paid claim's ledger expense carries its category, so keep the two in step.
       const entry = claim.status === "paid" && ledger.entries.find((item) => item.claimId === claim.id);

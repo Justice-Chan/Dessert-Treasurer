@@ -1276,11 +1276,11 @@ tr:hover .copy-text svg, .copy-text:focus-visible svg { opacity: 1; }
 .readonly-banner[hidden] { display: none; }
 
 /* 總覽: balances, then the latest records beside the month, then the to-dos. The month sets the
-   row's height; the records fill the same height and scroll past it. */
+   row's height; the records fill the same height, showing only the rows that fit whole. */
 #overview > .panel, .overview-grid { margin-bottom: 14px; }
 .overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .overview-recent { display: flex; flex-direction: column; min-height: 380px; }
-.overview-recent .table-wrap { flex: 1 1 auto; contain: size; overflow-y: auto; }
+.overview-recent .table-wrap { flex: 1 1 auto; contain: size; overflow: hidden; }
 .todo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 .todo-grid .figure-row { border-color: var(--soft-line); }
 .todo-grid .figure-row:hover { border-color: var(--line); }
