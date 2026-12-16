@@ -83,8 +83,28 @@ function monthFolder(month) {
   return findMonthFolder(month) || DriveApp.getFolderById(property("DRIVE_FOLDER_ID")).createFolder(month);
 }
 
-// Activity folders are named "01_泡芙實作課"; the number tells apart sessions of the same course.
+// Activity folders are named "泡芙實作課（第二堂）": sessions of the same course are counted over the
+// semester (August to January, February to July). Folders made before 2026-12 are named
+// "01_泡芙實作課", numbered within their month.
+const SESSION_SUFFIX = /\s*[（(]第\s*([0-9一二三四五六七八九十]+)\s*堂[）)]\s*$/;
 const ACTIVITY_PREFIX = /^(\d+)_\s*/;
+const CHINESE_DIGITS = "零一二三四五六七八九";
+
+function chineseNumber(number) {
+  if (number < 10) return CHINESE_DIGITS[number];
+  if (number >= 100) return String(number);
+  const tens = Math.floor(number / 10);
+  return `${tens > 1 ? CHINESE_DIGITS[tens] : ""}十${number % 10 ? CHINESE_DIGITS[number % 10] : ""}`;
+}
+
+function parseChineseNumber(text) {
+  if (/^\d+$/.test(text)) return Number(text);
+  if (!text.includes("十")) return CHINESE_DIGITS.indexOf(text);
+  const [tens, ones] = text.split("十");
+  return (tens ? CHINESE_DIGITS.indexOf(tens) : 1) * 10 + (ones ? CHINESE_DIGITS.indexOf(ones) : 0);
+}
+
+const sessionLabel = (name, session) => `${name}（第${chineseNumber(session)}堂）`;
 
 function activityFolders(month) {
   if (!month) return [];
@@ -94,14 +114,31 @@ function activityFolders(month) {
     const folder = iterator.next();
     if (folder.isTrashed()) continue;
     const name = folder.getName();
+    const suffix = name.match(SESSION_SUFFIX);
     const prefix = name.match(ACTIVITY_PREFIX);
-    folders.push({ folder, id: folder.getId(), name: prefix ? name.slice(prefix[0].length) : name, session: prefix ? Number(prefix[1]) : 0 });
+    if (suffix) {
+      const base = name.slice(0, suffix.index).trim();
+      const session = parseChineseNumber(suffix[1]);
+      folders.push({ folder, id: folder.getId(), name: base, session, label: sessionLabel(base, session) });
+    } else {
+      folders.push({ folder, id: folder.getId(), name: prefix ? name.slice(prefix[0].length) : name, session: prefix ? Number(prefix[1]) : 0 });
+    }
   }
-  // A session number is shown only when the month holds more than one folder with that name.
+  // An older folder shows its number only when the month holds more than one folder with its name.
   const counts = folders.reduce((map, item) => map.set(item.name, (map.get(item.name) || 0) + 1), new Map());
   return folders
-    .map((item) => ({ ...item, label: counts.get(item.name) > 1 && item.session ? `${item.name}（第 ${item.session} 堂）` : item.name }))
+    .map((item) => ({ ...item, label: item.label || (counts.get(item.name) > 1 && item.session ? `${item.name}（第 ${item.session} 堂）` : item.name) }))
     .sort((a, b) => a.name.localeCompare(b.name, "zh-Hant") || a.session - b.session);
+}
+
+// The six months (YYYY-MM) of the semester a month falls in.
+function semesterMonths(month) {
+  const [year, number] = month.split("-").map(Number);
+  const [startYear, startMonth] = number >= 8 ? [year, 8] : number === 1 ? [year - 1, 8] : [year, 2];
+  return Array.from({ length: 6 }, (_, index) => {
+    const value = startMonth + index;
+    return `${startYear + Math.floor((value - 1) / 12)}-${String(((value - 1) % 12) + 1).padStart(2, "0")}`;
+  });
 }
 
 // A month's activities for the claim form: the month of the picked purchase date, else this month.
@@ -120,8 +157,8 @@ function listActivities(user, payload) {
   return activities;
 }
 
-// Picks an existing activity folder by id, or creates one for a typed name. A typed name that
-// already exists becomes its next session. Call inside withLock.
+// Picks an existing activity folder by id, or creates one for a typed name as its next session in
+// the semester. Call inside withLock.
 function resolveActivity(payload, monthName = currentMonth()) {
   const month = monthFolder(monthName);
   const existing = activityFolders(month);
@@ -131,13 +168,16 @@ function resolveActivity(payload, monthName = currentMonth()) {
     if (!match) throw appError("invalid", "這個活動資料夾已不存在，請重新選擇。");
     return { folder: match.folder, label: match.label };
   }
-  const name = requiredText(payload.activityName, LIMITS.shortText, "活動／社課", true).replace(ACTIVITY_PREFIX, "");
+  const typed = requiredText(payload.activityName, LIMITS.shortText, "活動／社課", true);
+  const name = typed.replace(ACTIVITY_PREFIX, "").replace(SESSION_SUFFIX, "").trim();
   if (!name || /[\/\\]/.test(name)) throw appError("invalid", "活動名稱不能是空白，也不能包含斜線。");
-  const sessions = existing.filter((item) => item.name === name).map((item) => item.session);
-  const session = sessions.length ? Math.max(...sessions, 1) + 1 : 1;
-  const folder = month.createFolder(`${String(session).padStart(2, "0")}_${name}`);
+  const earlier = semesterMonths(monthName)
+    .flatMap((other) => (other === monthName ? existing : activityFolders(findMonthFolder(other))))
+    .filter((item) => item.name === name);
+  const label = sessionLabel(name, Math.max(earlier.length, ...earlier.map((item) => item.session)) + 1);
+  const folder = month.createFolder(label);
   CacheService.getScriptCache().remove(activityCacheKey(monthName));
-  return { folder, label: sessions.length ? `${name}（第 ${session} 堂）` : name };
+  return { folder, label };
 }
 
 function submitRequest(user, payload) {

@@ -108,7 +108,7 @@ function showActivityHint() {
   const typed = $("#claimActivityOther").hidden ? "" : $("#claimActivityOther").value.trim();
   const hint = $("#activityHint");
   hint.hidden = !activityNames.has(typed);
-  hint.textContent = `${Number(activityMonth.slice(5))} 月已有「${typed}」。送出會建立新的一堂；同一堂請改從選單選。`;
+  hint.textContent = `${Number(activityMonth.slice(5))} 月已有「${typed}」。送出會建立下一堂；同一堂請改從選單選。`;
 }
 
 function leaveCustomCategory(id) {

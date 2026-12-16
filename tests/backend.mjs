@@ -82,13 +82,22 @@ test("activity folders drop their number, and repeated names show the session", 
   assert.deepEqual(labels, ["杜拜巧克力", "泡芙 實作課（第 1 堂）", "泡芙 實作課（第 2 堂）"]);
 });
 
-test("a typed activity that already exists becomes its next session and clears the cached list", async () => {
-  const month = folder("2026-11", "m", [folder("01_野餐")]);
+test("folders named with a session show it in Chinese numerals", async () => {
+  const month = folder("2026-11", "m", [folder("泡芙實作課（第十二堂）"), folder("泡芙實作課(第2堂)"), folder("野餐")]);
+  const { run } = await loadBackend({ month });
+  const labels = Array.from(run("activityFolders")(month), (item) => [item.name, item.session, item.label].join("|"));
+  assert.deepEqual(labels, ["泡芙實作課|2|泡芙實作課（第二堂）", "泡芙實作課|12|泡芙實作課（第十二堂）", "野餐|0|野餐"]);
+  assert.deepEqual(Array.from(run("semesterMonths")("2027-01")), ["2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01"]);
+  assert.deepEqual(Array.from(run("semesterMonths")("2027-02")), ["2027-02", "2027-03", "2027-04", "2027-05", "2027-06", "2027-07"]);
+});
+
+test("a typed activity is the next session of the semester and clears the cached list", async () => {
+  const month = folder("2026-11", "m", [folder("01_野餐"), folder("野餐（第二堂）")]);
   const { run, cache } = await loadBackend({ month });
   cache.set("activities:2026-11", "[]");
-  const result = run("resolveActivity")({ activityName: "野餐" }, "2026-11");
-  assert.equal(result.label, "野餐（第 2 堂）");
-  assert.deepEqual([...month.created], ["02_野餐"]);
+  assert.equal(run("resolveActivity")({ activityName: "野餐（第九堂）" }, "2026-11").label, "野餐（第三堂）");
+  assert.equal(run("resolveActivity")({ activityName: "餅乾" }, "2026-11").label, "餅乾（第一堂）");
+  assert.deepEqual([...month.created], ["野餐（第三堂）", "餅乾（第一堂）"]);
   assert.equal(cache.has("activities:2026-11"), false);
 });
 
