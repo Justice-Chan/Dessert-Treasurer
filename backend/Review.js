@@ -89,7 +89,8 @@ function editRequest(user, payload) {
     const keep = Array.isArray(payload.keep) ? current.filter((_, position) => payload.keep.includes(position)) : current;
     if (keep.length + added.length > LIMITS.files) throw appError("invalid", `一次最多上傳 ${LIMITS.files} 個附件。`);
     const moving = Boolean(payload.activityId || payload.activityName);
-    const activity = moving ? resolveActivity(payload, submittedMonth(row)) : { folder: claimFolder(row, current), label: cellText(row[COL["活動／社課"]]) };
+    const date = validateClaim({ ...payload, amount: 1 }).date;
+    const activity = moving ? resolveActivity(payload, date.slice(0, 7)) : { folder: claimFolder(row, current), label: cellText(row[COL["活動／社課"]]) };
     return { keep, removed: current.filter((fileId) => !keep.includes(fileId)), activity, moving };
   });
 
@@ -136,8 +137,9 @@ function editRequest(user, payload) {
 }
 
 // The folder a claim's receipts live in: its first receipt's folder, else the activity folder of the
-// same name in its month, else the month folder itself. A folder deleted by hand in Drive is skipped,
-// so new receipts never land in the trash. Call inside withLock.
+// same name in its purchase month (or, for older claims, the month it was sent), else the purchase
+// month's folder. A folder deleted by hand in Drive is skipped, so new receipts never land in the
+// trash. Call inside withLock.
 function claimFolder(row, fileIds) {
   try {
     if (fileIds.length) {
@@ -147,9 +149,12 @@ function claimFolder(row, fileIds) {
   } catch (error) {
     console.error(error);
   }
-  const month = monthFolder(submittedMonth(row));
-  const match = activityFolders(month).find((item) => item.label === cellText(row[COL["活動／社課"]]));
-  return match ? match.folder : month;
+  const label = cellText(row[COL["活動／社課"]]);
+  for (const name of new Set([claimMonth(row), submittedMonth(row)])) {
+    const match = activityFolders(findMonthFolder(name)).find((item) => item.label === label);
+    if (match) return match.folder;
+  }
+  return monthFolder(claimMonth(row));
 }
 
 // Removes the claim row and moves its receipts to the Drive trash (recoverable for 30 days).

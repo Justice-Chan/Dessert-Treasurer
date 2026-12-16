@@ -6,6 +6,8 @@ const pad = (number) => String(number).padStart(2, "0");
 const now = new Date();
 const month = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
 const today = `${month}-${pad(now.getDate())}`;
+const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+const previousMonth = `${lastMonth.getFullYear()}-${pad(lastMonth.getMonth() + 1)}`;
 const monthEnd = `${month}-${pad(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate())}`;
 
 const treasurer = { email: "t@example.com", role: "treasurer", position: "總務", name: "總務" };
@@ -47,7 +49,10 @@ function mockBackend(user) {
         case "whoami": return { ...backend.user, categories: expense, limits: { files: 5, fileBytes: 5242880, category: 30 } };
         case "getSummary": return { items: [], syncedAt: "" };
         case "getLedger": return ledger;
-        case "listActivities": return [{ id: "a1", name: "社課", label: "社課" }];
+        case "listActivities": return payload.month === month
+          ? [{ id: "a1", name: "社課", label: "社課" }]
+          : [{ id: "a2", name: "杜拜巧克力", label: "杜拜巧克力" }, { id: "a3", name: "社課", label: "社課" }];
+        case "submitRequest": return { id: "c-new" };
         case "listMyRequests": return backend.claims.filter((item) => item.applicantEmail === backend.user.email);
         case "listAllRequests": return backend.claims.filter((item) => !payload.status || item.status === payload.status);
         case "saveEntry": {
@@ -219,4 +224,22 @@ test("an officer's claim opens for editing, where a pending one can be withdrawn
   await expect(page.locator("#message")).toHaveText("已撤銷這筆申請。");
   expect(backend.calls.find(([action]) => action === "withdrawRequest")[1]).toEqual({ id: "c3" });
   await expect(page.locator("#myClaims")).toBeVisible();
+});
+
+test("a purchase date in another month lists that month's activities and files the claim there", async ({ page }) => {
+  const backend = await openDashboard(page, officer, "claimForm");
+  await expect(page.locator("#claimActivity option")).toHaveText(["社課", "其他（新活動）"]);
+  expect(backend.calls.find(([action]) => action === "listActivities")[1]).toEqual({ month });
+  await page.locator("#claimActivity").selectOption("社課");
+  await page.locator("#claimDateButton").click();
+  await page.locator("#calendarPrev").click();
+  await page.locator("#calendarDays button:not(:disabled)", { hasText: /^15$/ }).click();
+  await expect(page.locator("#claimActivity option")).toHaveText(["杜拜巧克力", "社課", "其他（新活動）"]);
+  expect(backend.calls.filter(([action]) => action === "listActivities").pop()[1]).toEqual({ month: previousMonth });
+  // The pick follows by name to the same activity in the new month.
+  await expect(page.locator("#claimActivity")).toHaveValue("a3");
+  await page.locator("#claimActivity").selectOption("杜拜巧克力");
+  await page.locator("#claimAmount").fill("90");
+  await page.locator("#claimSubmit").click();
+  await expect.poll(() => backend.calls.find(([action]) => action === "submitRequest")?.[1]).toMatchObject({ date: `${previousMonth}-15`, activityId: "a2" });
 });

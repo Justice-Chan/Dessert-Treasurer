@@ -64,7 +64,7 @@ function decodeAttachments(attachments) {
   });
 }
 
-// Receipts are filed by submission month (YYYY-MM), then by activity, under the configured folder.
+// Receipts are filed by the month of the purchase date (YYYY-MM), then by activity, under the configured folder.
 function currentMonth() {
   return Utilities.formatDate(new Date(), TIME_ZONE, "yyyy-MM");
 }
@@ -104,8 +104,7 @@ function activityFolders(month) {
     .sort((a, b) => a.name.localeCompare(b.name, "zh-Hant") || a.session - b.session);
 }
 
-// This month's activities, for the claim form.
-// A month's activities for the claim form: this month by default, or a claim's own month when editing.
+// A month's activities for the claim form: the month of the picked purchase date, else this month.
 // Listing Drive folders is slow, so a month's list is kept for a few minutes. Creating an activity
 // clears it; a folder made or renamed by hand in Drive shows up once the cache runs out.
 const ACTIVITY_CACHE_SECONDS = 300;
@@ -147,7 +146,7 @@ function submitRequest(user, payload) {
   const id = Utilities.getUuid();
   const now = new Date().toISOString();
   const owner = (user.name || user.email.split("@")[0]).replace(/[^\p{L}\p{N}_-]/gu, "") || "applicant";
-  const activity = withLock(() => resolveActivity(payload));
+  const activity = withLock(() => resolveActivity(payload, claim.date.slice(0, 7)));
   const folder = activity.folder;
   const created = [];
   try {
@@ -203,12 +202,16 @@ function claimFromRow(row) {
     status,
     canWithdraw: WITHDRAWABLE.includes(status),
     editable: status === STATUS_PAID ? "fixedAmount" : "full",
-    // Receipts and activity folders live under the month the claim was submitted.
-    month: submittedMonth(row),
     reviewNote: cellText(row[COL["審核備註"]])
   };
 }
 
+function claimMonth(row) {
+  const date = cellText(row[COL["消費日期"]]);
+  return /^\d{4}-\d{2}/.test(date) ? date.slice(0, 7) : submittedMonth(row);
+}
+
+// Claims sent before 2026-12 were filed by the month they were sent.
 function submittedMonth(row) {
   const created = new Date(cellText(row[COL["建立時間"]]));
   return Number.isNaN(created.getTime()) ? currentMonth() : Utilities.formatDate(created, TIME_ZONE, "yyyy-MM");

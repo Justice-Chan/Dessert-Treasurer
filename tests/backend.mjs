@@ -97,6 +97,13 @@ test("an activity id from another month is refused", async () => {
   assert.throws(() => run("resolveActivity")({ activityId: "elsewhere" }, "2026-11"), /不存在/);
 });
 
+test("a claim is filed under its purchase month, not the month it was sent", async () => {
+  const { run } = await loadBackend();
+  const row = run(`(() => { const row = []; row[COL["消費日期"]] = "2026-11-28"; row[COL["建立時間"]] = "2026-12-02T03:00:00Z"; return row; })()`);
+  assert.equal(run("claimMonth")(row), "2026-11");
+  assert.equal(run("submittedMonth")(row), "2026-12");
+});
+
 test("the sync secret must match exactly", async () => {
   const { run } = await loadBackend();
   const verify = run("verifySyncSecret");

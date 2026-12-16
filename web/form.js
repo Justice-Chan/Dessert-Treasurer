@@ -52,39 +52,55 @@ function showOtherFields(focusId) {
 }
 
 // ---- Activities ----
-// The month's activity folders come from the backend; picking one files the receipts there.
+// The purchase month's activity folders come from the backend; picking one files the receipts there.
 
 let activityNames = new Set();
+let activityMonth = "";
+let activityRequest = 0;
 
-// When editing, the list is the claim's own month and starts on its current activity; an activity
-// no longer in that list stays selectable as "keep".
+// When editing, the list starts on the claim's current activity, and keeping it moves nothing; an
+// activity not in the month's list stays selectable as "keep".
 let activityAtStart = "";
 
-async function loadActivities(month = "", current = "") {
+async function loadActivities(month, current = "", { initial = false, custom = false } = {}) {
   const select = $("#claimActivity");
+  const request = ++activityRequest;
+  activityMonth = month;
   select.replaceChildren(new Option("載入中…", ""));
   select.disabled = true;
   let activities = [];
   try {
-    activities = await callBackend("listActivities", month ? { month } : {});
+    activities = await callBackend("listActivities", { month });
   } catch (error) {
-    showMessage("讀不到活動清單，可以直接輸入活動名稱。", true);
+    if (request === activityRequest) showMessage("讀不到活動清單，可以直接輸入活動名稱。", true);
   }
+  if (request !== activityRequest) return;
   activityNames = new Set(activities.map((activity) => activity.name));
   const options = activities.map((activity) => new Option(activity.label, activity.id));
   const match = activities.find((activity) => activity.label === current);
-  if (current && !match) options.unshift(new Option(current, "keep"));
+  const keep = Boolean(editingClaim) && current === editingClaim.activity && !match;
+  if (keep) options.unshift(new Option(current, "keep"));
   select.replaceChildren(...options, new Option("其他（新活動）", pickers.claimActivity.custom));
-  select.value = current ? (match ? match.id : "keep") : select.options[0].value;
-  activityAtStart = current ? select.value : "";
+  select.value = custom ? pickers.claimActivity.custom : match ? match.id : keep ? "keep" : select.options[0].value;
+  if (initial) activityAtStart = editingClaim ? select.value : "";
   select.disabled = false;
   showOtherFields();
+  showActivityHint();
+}
+
+// A purchase date in another month lists that month's activities, keeping the pick where it can.
+function followClaimMonth() {
+  const month = $("#claimDate").value.slice(0, 7);
+  if (!month || month === activityMonth) return;
+  const select = $("#claimActivity");
+  const custom = select.value === pickers.claimActivity.custom;
+  loadActivities(month, custom || !select.value ? "" : select.selectedOptions[0].text, { custom });
 }
 
 function chosenActivity() {
   const select = $("#claimActivity");
   if (select.value === pickers.claimActivity.custom) return { activityName: $("#claimActivityOther").value.trim() };
-  if (editingClaim && select.value === activityAtStart) return {};
+  if (editingClaim && (select.value === "keep" || select.value === activityAtStart)) return {};
   return { activityId: select.value };
 }
 
@@ -92,7 +108,7 @@ function showActivityHint() {
   const typed = $("#claimActivityOther").hidden ? "" : $("#claimActivityOther").value.trim();
   const hint = $("#activityHint");
   hint.hidden = !activityNames.has(typed);
-  hint.textContent = `本月已有「${typed}」。送出會建立新的一堂；同一堂請改從選單選。`;
+  hint.textContent = `${Number(activityMonth.slice(5))} 月已有「${typed}」。送出會建立新的一堂；同一堂請改從選單選。`;
 }
 
 function leaveCustomCategory(id) {
@@ -136,7 +152,7 @@ function openClaimForm() {
   showSelectedFiles();
   showMessage("");
   show("claimForm");
-  loadActivities();
+  loadActivities(localToday().slice(0, 7), "", { initial: true });
 }
 
 // Picks a list value, or 其他 with the text filled in when the value is not in the list.
@@ -180,7 +196,7 @@ function openEditForm(claim) {
   setFormMode(claim);
   showMessage("");
   show("claimForm");
-  loadActivities(claim.month, claim.activity);
+  loadActivities(claim.date.slice(0, 7), claim.activity, { initial: true });
   loadSavedReceipts(claim);
   // Editing belongs to where the claim was opened from, so the drawer and top bar say so.
   const section = currentUser.role === "treasurer" ? "review" : "myClaims";
@@ -364,6 +380,7 @@ function closeCalendar(returnFocus) {
 function pickDate(value) {
   setDateField(calendarTarget, value);
   closeCalendar(true);
+  if (calendarTarget === "claim") followClaimMonth();
 }
 
 function blobToBase64(blob) {
