@@ -31,8 +31,8 @@ function iterate(items) {
   return { hasNext: () => index < items.length, next: () => items[index++] };
 }
 
-async function loadBackend({ month = folder("2026-11"), secret = "s".repeat(32) } = {}) {
-  const root = folder("receipts", "root", [month]);
+async function loadBackend({ month = folder("2026-11"), others = [], secret = "s".repeat(32) } = {}) {
+  const root = folder("receipts", "root", [month, ...others]);
   const cache = new Map();
   let uuidCount = 0;
   const context = createContext({
@@ -111,6 +111,15 @@ test("a claim is filed under its purchase month, not the month it was sent", asy
   const row = run(`(() => { const row = []; row[COL["消費日期"]] = "2026-11-28"; row[COL["建立時間"]] = "2026-12-02T03:00:00Z"; return row; })()`);
   assert.equal(run("claimMonth")(row), "2026-11");
   assert.equal(run("submittedMonth")(row), "2026-12");
+});
+
+test("the claim form lists the month and the month before, and either month's activity can be picked", async () => {
+  const before = folder("2026-10", "m10", [folder("萬聖節（第一堂）", "a10")]);
+  const { run } = await loadBackend({ month: folder("2026-11", "m11", [folder("野餐（第一堂）", "a11")]), others: [before] });
+  const listed = Array.from(run("listActivities")({}, { month: "2026-11" }), (item) => `${item.month} ${item.label}`);
+  assert.deepEqual(listed, ["2026-11 野餐（第一堂）", "2026-10 萬聖節（第一堂）"]);
+  assert.equal(run("resolveActivity")({ activityId: "a10" }, "2026-11").label, "萬聖節（第一堂）");
+  assert.equal(run("monthBefore")("2027-01"), "2026-12");
 });
 
 test("the sync secret must match exactly", async () => {

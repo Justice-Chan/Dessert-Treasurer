@@ -5,7 +5,7 @@ All notable user-facing changes are recorded here.
 ## Unreleased
 
 - Claims have an 活動 field in the app, chosen from the app's activities or typed. Web claims carry the activity they were filed under; the 報銷 list shows it under the category, and searches and the claims CSV include it.
-- The web claim form lists the activities of the purchase date's month, and receipts are filed under that month's folder instead of the month the claim was sent.
+- The web claim form lists the activities of the purchase date's month and the month before, grouped by month, and receipts are filed under that month's folder instead of the month the claim was sent.
 - New activity folders are named 泡芙實作課（第一堂）, （第二堂）…, counting sessions over the semester (Aug–Jan, Feb–Jul); older 01_ folders still work.
 - 總覽's latest records show only the rows that fit whole beside the month card.
 - `scripts/readme-screenshots.mjs` retakes the README screenshots from made-up records.

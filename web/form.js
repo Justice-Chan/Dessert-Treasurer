@@ -52,7 +52,7 @@ function showOtherFields(focusId) {
 }
 
 // ---- Activities ----
-// The purchase month's activity folders come from the backend; picking one files the receipts there.
+// The activity folders of the purchase month and the month before come from the backend; picking one files the receipts there.
 
 let activityNames = new Set();
 let activityMonth = "";
@@ -76,11 +76,16 @@ async function loadActivities(month, current = "", { initial = false, custom = f
   }
   if (request !== activityRequest) return;
   activityNames = new Set(activities.map((activity) => activity.name));
-  const options = activities.map((activity) => new Option(activity.label, activity.id));
+  // Grouped by month, the purchase month first, as the backend sends them.
+  const groups = [...new Set(activities.map((activity) => activity.month))].map((value) => {
+    const group = document.createElement("optgroup");
+    group.label = `${Number(value.slice(5))} 月`;
+    group.append(...activities.filter((activity) => activity.month === value).map((activity) => new Option(activity.label, activity.id)));
+    return group;
+  });
   const match = activities.find((activity) => activity.label === current);
   const keep = Boolean(editingClaim) && current === editingClaim.activity && !match;
-  if (keep) options.unshift(new Option(current, "keep"));
-  select.replaceChildren(...options, new Option("其他（新活動）", pickers.claimActivity.custom));
+  select.replaceChildren(...(keep ? [new Option(current, "keep")] : []), ...groups, new Option("其他（新活動）", pickers.claimActivity.custom));
   select.value = custom ? pickers.claimActivity.custom : match ? match.id : keep ? "keep" : select.options[0].value;
   if (initial) activityAtStart = editingClaim ? select.value : "";
   select.disabled = false;
@@ -88,7 +93,8 @@ async function loadActivities(month, current = "", { initial = false, custom = f
   showActivityHint();
 }
 
-// A purchase date in another month lists that month's activities, keeping the pick where it can.
+// A purchase date in another month lists that month's and the month before's activities, keeping the
+// pick where it can.
 function followClaimMonth() {
   const month = $("#claimDate").value.slice(0, 7);
   if (!month || month === activityMonth) return;
@@ -108,7 +114,7 @@ function showActivityHint() {
   const typed = $("#claimActivityOther").hidden ? "" : $("#claimActivityOther").value.trim();
   const hint = $("#activityHint");
   hint.hidden = !activityNames.has(typed);
-  hint.textContent = `${Number(activityMonth.slice(5))} 月已有「${typed}」。送出會建立下一堂；同一堂請改從選單選。`;
+  hint.textContent = `選單裡已有「${typed}」。送出會建立下一堂；同一堂請改從選單選。`;
 }
 
 function leaveCustomCategory(id) {

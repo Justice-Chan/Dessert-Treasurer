@@ -141,30 +141,40 @@ function semesterMonths(month) {
   });
 }
 
-// A month's activities for the claim form: the month of the picked purchase date, else this month.
-// Listing Drive folders is slow, so a month's list is kept for a few minutes. Creating an activity
-// clears it; a folder made or renamed by hand in Drive shows up once the cache runs out.
+// The claim form lists the activities of the purchase month and the month before, since a claim for
+// an activity is often sent after the month turns. Listing Drive folders is slow, so each month's list
+// is kept for a few minutes. Creating an activity clears it; a folder made or renamed by hand in Drive
+// shows up once the cache runs out.
 const ACTIVITY_CACHE_SECONDS = 300;
 const activityCacheKey = (month) => `activities:${month}`;
 
-function listActivities(user, payload) {
-  const month = /^\d{4}-\d{2}$/.test(payload.month || "") ? payload.month : currentMonth();
+function monthBefore(month) {
+  const [year, number] = month.split("-").map(Number);
+  return number === 1 ? `${year - 1}-12` : `${year}-${String(number - 1).padStart(2, "0")}`;
+}
+
+function monthActivities(month) {
   const cache = CacheService.getScriptCache();
   const cached = cache.get(activityCacheKey(month));
   if (cached) return JSON.parse(cached);
-  const activities = activityFolders(findMonthFolder(month)).map(({ id, name, label }) => ({ id, name, label }));
+  const activities = activityFolders(findMonthFolder(month)).map(({ id, name, label }) => ({ id, name, label, month }));
   cache.put(activityCacheKey(month), JSON.stringify(activities), ACTIVITY_CACHE_SECONDS);
   return activities;
 }
 
-// Picks an existing activity folder by id, or creates one for a typed name as its next session in
-// the semester. Call inside withLock.
+function listActivities(user, payload) {
+  const month = /^\d{4}-\d{2}$/.test(payload.month || "") ? payload.month : currentMonth();
+  return [...monthActivities(month), ...monthActivities(monthBefore(month))];
+}
+
+// Picks an existing activity folder of the month or the month before by id, or creates one in the
+// month for a typed name, as its next session in the semester. Call inside withLock.
 function resolveActivity(payload, monthName = currentMonth()) {
   const month = monthFolder(monthName);
   const existing = activityFolders(month);
   const id = typeof payload.activityId === "string" ? payload.activityId.trim() : "";
   if (id) {
-    const match = existing.find((item) => item.id === id);
+    const match = [...existing, ...activityFolders(findMonthFolder(monthBefore(monthName)))].find((item) => item.id === id);
     if (!match) throw appError("invalid", "這個活動資料夾已不存在，請重新選擇。");
     return { folder: match.folder, label: match.label };
   }
