@@ -74,14 +74,6 @@ test("cells that would start a formula are kept as text", async () => {
   assert.equal(safeCell("全聯"), "全聯");
 });
 
-test("activity folders drop their number, and repeated names show the session", async () => {
-  const month = folder("2026-11", "m", [folder("02_泡芙 實作課"), folder("01_杜拜巧克力"), folder("01_泡芙 實作課")]);
-  const { run } = await loadBackend({ month });
-  // Arrays made inside the context have its own prototype, so copy before comparing.
-  const labels = Array.from(run("activityFolders")(month), (item) => item.label);
-  assert.deepEqual(labels, ["杜拜巧克力", "泡芙 實作課（第 1 堂）", "泡芙 實作課（第 2 堂）"]);
-});
-
 test("folders named with a session show it in Chinese numerals", async () => {
   const month = folder("2026-11", "m", [folder("泡芙實作課（第十二堂）"), folder("泡芙實作課(第2堂)"), folder("野餐")]);
   const { run } = await loadBackend({ month });
@@ -92,7 +84,7 @@ test("folders named with a session show it in Chinese numerals", async () => {
 });
 
 test("a typed activity is the next session of the semester and clears the cached list", async () => {
-  const month = folder("2026-11", "m", [folder("01_野餐"), folder("野餐（第二堂）")]);
+  const month = folder("2026-11", "m", [folder("野餐（第一堂）"), folder("野餐（第二堂）")]);
   const { run, cache } = await loadBackend({ month });
   cache.set("activities:2026-11", "[]");
   assert.equal(run("resolveActivity")({ activityName: "野餐（第九堂）" }, "2026-11").label, "野餐（第三堂）");
@@ -102,15 +94,8 @@ test("a typed activity is the next session of the semester and clears the cached
 });
 
 test("an activity id from another month is refused", async () => {
-  const { run } = await loadBackend({ month: folder("2026-11", "m", [folder("01_野餐", "a1")]) });
+  const { run } = await loadBackend({ month: folder("2026-11", "m", [folder("野餐（第一堂）", "a1")]) });
   assert.throws(() => run("resolveActivity")({ activityId: "elsewhere" }, "2026-11"), /不存在/);
-});
-
-test("a claim is filed under its purchase month, not the month it was sent", async () => {
-  const { run } = await loadBackend();
-  const row = run(`(() => { const row = []; row[COL["消費日期"]] = "2026-11-28"; row[COL["建立時間"]] = "2026-12-02T03:00:00Z"; return row; })()`);
-  assert.equal(run("claimMonth")(row), "2026-11");
-  assert.equal(run("submittedMonth")(row), "2026-12");
 });
 
 test("the claim form lists the month and the month before, and either month's activity can be picked", async () => {
@@ -224,6 +209,14 @@ test("the app's upload is refused when the cloud ledger moved on", async () => {
   assert.deepEqual(plain(store.doc.ledger.lockedMonths), []);
   assert.equal(sync({ baseVersion: 1, ledger: { ...first.ledger, lockedMonths: ["2026-10"] } }).version, 2);
   assert.deepEqual(plain(store.doc.ledger.lockedMonths), ["2026-10"]);
+});
+
+test("the web's ledger page gets the books with their monthly figures", async () => {
+  const { call, run } = await loadLedgerBackend();
+  run("writeLedger")(emptyLedger(), 3);
+  const view = call("getLedger");
+  assert.equal(view.version, 3);
+  assert.equal(typeof view.months, "object");
 });
 
 test("entries saved on the web respect locked months and claim payments", async () => {

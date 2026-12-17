@@ -6,8 +6,9 @@ All notable user-facing changes are recorded here.
 
 - Claims have an 活動 field in the app, chosen from the app's activities or typed. Web claims carry the activity they were filed under; the 報銷 list shows it under the category, and searches and the claims CSV include it.
 - The web claim form lists the activities of the purchase date's month and the month before, grouped by month, and receipts are filed under that month's folder instead of the month the claim was sent.
-- New activity folders are named 泡芙實作課（第一堂）, （第二堂）…, counting sessions over the semester (Aug–Jan, Feb–Jul); older 01_ folders still work.
+- New activity folders are named 泡芙實作課（第一堂）, （第二堂）…, counting sessions over the semester (Aug–Jan, Feb–Jul). The old 01_ folder names are no longer read.
 - The web claim form has a short 怎麼填？ guide for officers.
+- Writing the cloud ledger no longer checks that the file sits in LEDGER_FOLDER_ID, one Drive call fewer per write.
 - The app's claim 活動 list offers the web's activity folders of this month and last month first, so both sides use the same names.
 - Claims sent before the new folder names were renamed to their folder's new name (a one-time script, since removed).
 - 總覽's latest records show only the rows that fit whole beside the month card.

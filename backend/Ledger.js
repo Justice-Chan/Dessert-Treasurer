@@ -51,14 +51,10 @@ function writeLedger(ledger, version) {
   }
   forgetSummary();
   const file = ledgerFile();
-  const folder = ledgerFolder();
   if (file) {
     file.setContent(text);
-    // A ledger made before LEDGER_FOLDER_ID was set moves there on its next write.
-    const parents = file.getParents();
-    if (!parents.hasNext() || parents.next().getId() !== folder.getId()) file.moveTo(folder);
   } else {
-    const created = folder.createFile(LEDGER_FILE, text, "application/json");
+    const created = ledgerFolder().createFile(LEDGER_FILE, text, "application/json");
     PropertiesService.getScriptProperties().setProperty(LEDGER_FILE_PROPERTY, created.getId());
   }
   return doc;
@@ -414,7 +410,7 @@ function nextMonth(month) {
 
 function getLedger(user) {
   requireTreasurer(user);
-  const reply = withLock(() => {
+  return withLock(() => {
     const doc = readLedger();
     if (!doc) throw missingLedger();
     return ledgerView(mergeSheetClaims(doc.ledger) ? writeLedger(doc.ledger, doc.version + 1) : doc);

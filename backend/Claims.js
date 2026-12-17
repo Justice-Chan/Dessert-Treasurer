@@ -84,10 +84,8 @@ function monthFolder(month) {
 }
 
 // Activity folders are named "泡芙實作課（第二堂）": sessions of the same course are counted over the
-// semester (August to January, February to July). Folders made before 2026-12 are named
-// "01_泡芙實作課", numbered within their month.
+// semester (August to January, February to July).
 const SESSION_SUFFIX = /\s*[（(]第\s*([0-9一二三四五六七八九十]+)\s*堂[）)]\s*$/;
-const ACTIVITY_PREFIX = /^(\d+)_\s*/;
 const CHINESE_DIGITS = "零一二三四五六七八九";
 
 function chineseNumber(number) {
@@ -106,17 +104,14 @@ function parseChineseNumber(text) {
 
 const sessionLabel = (name, session) => `${name}（第${chineseNumber(session)}堂）`;
 
-// An activity folder's name and session; label is set only for the 泡芙實作課（第二堂） form.
+// An activity folder's name and session; a folder without a session is shown as named.
 function parseActivityFolder(folder) {
   const name = folder.getName();
   const suffix = name.match(SESSION_SUFFIX);
-  const prefix = name.match(ACTIVITY_PREFIX);
-  if (suffix) {
-    const base = name.slice(0, suffix.index).trim();
-    const session = parseChineseNumber(suffix[1]);
-    return { folder, id: folder.getId(), name: base, session, label: sessionLabel(base, session) };
-  }
-  return { folder, id: folder.getId(), name: prefix ? name.slice(prefix[0].length) : name, session: prefix ? Number(prefix[1]) : 0 };
+  if (!suffix) return { folder, id: folder.getId(), name, session: 0, label: name };
+  const base = name.slice(0, suffix.index).trim();
+  const session = parseChineseNumber(suffix[1]);
+  return { folder, id: folder.getId(), name: base, session, label: sessionLabel(base, session) };
 }
 
 function activityFolders(month) {
@@ -127,11 +122,7 @@ function activityFolders(month) {
     const folder = iterator.next();
     if (!folder.isTrashed()) folders.push(parseActivityFolder(folder));
   }
-  // An older folder shows its number only when the month holds more than one folder with its name.
-  const counts = folders.reduce((map, item) => map.set(item.name, (map.get(item.name) || 0) + 1), new Map());
-  return folders
-    .map((item) => ({ ...item, label: item.label || (counts.get(item.name) > 1 && item.session ? `${item.name}（第 ${item.session} 堂）` : item.name) }))
-    .sort((a, b) => a.name.localeCompare(b.name, "zh-Hant") || a.session - b.session);
+  return folders.sort((a, b) => a.name.localeCompare(b.name, "zh-Hant") || a.session - b.session);
 }
 
 // The six months (YYYY-MM) of the semester a month falls in.
@@ -187,7 +178,7 @@ function resolveActivity(payload, monthName = currentMonth()) {
     return { folder: match.folder, label: match.label };
   }
   const typed = requiredText(payload.activityName, LIMITS.shortText, "活動／社課", true);
-  const name = typed.replace(ACTIVITY_PREFIX, "").replace(SESSION_SUFFIX, "").trim();
+  const name = typed.replace(SESSION_SUFFIX, "").trim();
   if (!name || /[\/\\]/.test(name)) throw appError("invalid", "活動名稱不能是空白，也不能包含斜線。");
   const earlier = semesterMonths(monthName)
     .flatMap((other) => (other === monthName ? existing : activityFolders(findMonthFolder(other))))
@@ -262,17 +253,6 @@ function claimFromRow(row) {
     editable: status === STATUS_PAID ? "fixedAmount" : "full",
     reviewNote: cellText(row[COL["審核備註"]])
   };
-}
-
-function claimMonth(row) {
-  const date = cellText(row[COL["消費日期"]]);
-  return /^\d{4}-\d{2}/.test(date) ? date.slice(0, 7) : submittedMonth(row);
-}
-
-// Claims sent before 2026-12 were filed by the month they were sent.
-function submittedMonth(row) {
-  const created = new Date(cellText(row[COL["建立時間"]]));
-  return Number.isNaN(created.getTime()) ? currentMonth() : Utilities.formatDate(created, TIME_ZONE, "yyyy-MM");
 }
 
 function attachmentIds(row) {

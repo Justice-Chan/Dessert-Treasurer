@@ -137,9 +137,8 @@ function editRequest(user, payload) {
 }
 
 // The folder a claim's receipts live in: its first receipt's folder, else the activity folder of the
-// same name in its purchase month, the month before (or, for older claims, the month it was sent), else the purchase
-// month's folder. A folder deleted by hand in Drive is skipped, so new receipts never land in the
-// trash. Call inside withLock.
+// same name in its purchase month or the month before, else the purchase month's folder. A folder
+// deleted by hand in Drive is skipped, so new receipts never land in the trash. Call inside withLock.
 function claimFolder(row, fileIds) {
   try {
     if (fileIds.length) {
@@ -149,12 +148,13 @@ function claimFolder(row, fileIds) {
   } catch (error) {
     console.error(error);
   }
+  const month = cellText(row[COL["消費日期"]]).slice(0, 7);
   const label = cellText(row[COL["活動／社課"]]);
-  for (const name of new Set([claimMonth(row), monthBefore(claimMonth(row)), submittedMonth(row)])) {
+  for (const name of [month, monthBefore(month)]) {
     const match = activityFolders(findMonthFolder(name)).find((item) => item.label === label);
     if (match) return match.folder;
   }
-  return monthFolder(claimMonth(row));
+  return monthFolder(month);
 }
 
 // Removes the claim row and moves its receipts to the Drive trash (recoverable for 30 days).
