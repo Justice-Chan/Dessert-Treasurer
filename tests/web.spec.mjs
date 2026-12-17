@@ -43,7 +43,11 @@ function mockBackend(user) {
       payments: [],
       months: { [month]: { balance: 6250, accounts: [{ name: "現金", amount: 1250 }, { name: "社團帳戶", amount: 5000 }], income: 300, expense: 50 } },
       lockedUntil: "",
-      categories: { income, expense }
+      categories: { income, expense },
+      trash: [
+        { id: "t1", kind: "claim", deletedAt: new Date().toISOString(), date: `${month}-01`, type: "expense", amount: 60, parent: "食材與耗材", child: "粉類", note: "", person: "幹部", activity: "社課" },
+        { id: "t2", kind: "entry", deletedAt: "2020-01-01T00:00:00Z", date: `${month}-01`, type: "income", amount: 30, parent: "社費與會費", child: "補繳", note: "林同學", person: "", activity: "" }
+      ]
     },
     handle(action, payload) {
       const ledger = backend.ledger;
@@ -62,6 +66,9 @@ function mockBackend(user) {
           ledger.entries = [...ledger.entries.filter((item) => item.id !== entry.id), entry];
           return ledger;
         }
+        case "restoreTrash":
+          ledger.trash = ledger.trash.filter((item) => item.id !== payload.id);
+          return ledger;
         case "trashEntry":
           ledger.entries = ledger.entries.filter((item) => item.id !== payload.id);
           return ledger;
@@ -110,7 +117,7 @@ const drawerItems = (page) => page.locator("#drawer li:not([hidden]) button").ev
 test("the treasurer's drawer has the ledger and no My claims; an officer's has the reverse", async ({ page, browser }) => {
   await openDashboard(page, treasurer);
   await expect(page.locator("#overview")).toBeVisible();
-  expect(await drawerItems(page)).toEqual(["總覽", "記帳", "新增報帳", "審核報帳"]);
+  expect(await drawerItems(page)).toEqual(["總覽", "記帳", "新增報帳", "審核報帳", "垃圾桶"]);
   const other = await browser.newPage();
   await openDashboard(other, officer);
   await expect(other.locator("#overview")).toBeVisible();
@@ -246,4 +253,16 @@ test("the activity menu covers the purchase month and the month before, and foll
   await page.locator("#claimAmount").fill("90");
   await page.locator("#claimSubmit").click();
   await expect.poll(() => backend.calls.find(([action]) => action === "submitRequest")?.[1]).toMatchObject({ date: `${previousMonth}-15`, activityId: "a3" });
+});
+
+test("the treasurer's 垃圾桶 lists what was deleted and restores it", async ({ page }) => {
+  const backend = await openDashboard(page, treasurer, "trash");
+  await expect(page.locator("#trashCount")).toHaveText("2 筆");
+  await expect(page.locator("#trashList li").first()).toContainText("報帳 · 食材與耗材 / 粉類");
+  await expect(page.locator("#trashList li").first()).toContainText("幹部 · 社課 · 還剩 30 天");
+  await expect(page.locator("#trashList li").nth(1)).toContainText("還剩 0 天");
+  await page.locator("#trashList li").first().getByRole("button", { name: "還原" }).click();
+  await expect(page.locator("#message")).toHaveText("已還原這筆報帳，收據也一併放回。");
+  expect(backend.calls.find(([action]) => action === "restoreTrash")[1]).toEqual({ id: "t1" });
+  await expect(page.locator("#trashCount")).toHaveText("1 筆");
 });

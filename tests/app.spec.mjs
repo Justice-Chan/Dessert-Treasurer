@@ -210,6 +210,20 @@ test("trash restores selected records only after confirmation", async ({ page })
   await expect(page.locator("#trashRows")).toContainText("垃圾桶目前是空的");
 });
 
+test("a claim withdrawn on the web is restored from the web, not the app", async ({ page }) => {
+  await page.evaluate((day) => {
+    state.trash.push({ id: "web-trash", kind: "claim", deletedAt: new Date().toISOString(), sheetRow: ["x"], fileIds: [],
+      record: { id: "00000000-0000-4000-8000-000000000001", source: "web", date: day, person: "網頁幹部", title: "雜支", parent: "行政庶務", child: "雜支", amount: 60, status: "pending" } });
+    render();
+  }, date);
+  await openSection(page, "垃圾桶");
+  await page.locator("[data-select-trash-row]").click();
+  await page.locator("#restoreSelectedTrash").click();
+  await page.getByRole("button", { name: "確認還原" }).click();
+  await expect(page.locator("#toast")).toContainText("請到報帳網站的「垃圾桶」還原");
+  await expect(page.locator("[data-select-trash-row]")).toHaveCount(1);
+});
+
 test("monthly report uses the selected reconciliation month", async ({ page }) => {
   await page.addInitScript(() => {
     window.print = () => { window.__monthlyReportText = document.querySelector("#monthlyReport")?.textContent || ""; };

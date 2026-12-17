@@ -157,8 +157,8 @@ function claimFolder(row, fileIds) {
   return monthFolder(month);
 }
 
-// Removes the claim row and moves its receipts to the Drive trash (recoverable for 30 days).
-// The log row is the only remaining trace, and tells the app sync which id disappeared.
+// Removes the claim row and moves its receipts to the Drive trash; the claim goes to the ledger's
+// trash, from which the web's 垃圾桶 can restore both for 30 days.
 function withdrawRequest(user, payload) {
   const id = typeof payload.id === "string" ? payload.id.trim() : "";
   if (!id) throw missingClaim();
@@ -172,7 +172,7 @@ function withdrawRequest(user, payload) {
     }
     tab(CLAIM_SHEET).deleteRow(index + 2);
     appendLog(user.email, "withdrawRequest", id);
-    dropWithdrawnClaim(id);
+    trashWithdrawnClaim(row, attachmentIds(row));
     forgetSummary();
     return attachmentIds(row);
   });

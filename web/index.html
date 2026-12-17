@@ -55,6 +55,7 @@
         <li id="navLedger" hidden><button type="button" data-nav="ledger">記帳<span class="mono">Ledger</span></button></li>
         <li><button type="button" data-nav="claimForm">新增報帳<span class="mono">New claim</span></button></li>
         <li id="navReview" hidden><button type="button" data-nav="review">審核報帳<span class="mono">Review</span></button></li>
+        <li id="navTrash" hidden><button type="button" data-nav="trash">垃圾桶<span class="mono">Trash</span></button></li>
       </ul>
       <div class="drawer-foot">
         <p class="user-label"><span class="subtle" id="userRole"></span><strong id="userName"></strong></p>
@@ -266,6 +267,18 @@
           </section>
         </div>
 
+        <div id="trash" hidden>
+          <section class="card" aria-labelledby="trashTitle">
+            <div class="list-head">
+              <h2 id="trashTitle">垃圾桶</h2>
+              <span class="count" id="trashCount" aria-live="polite"></span>
+            </div>
+            <p class="subtle trash-note">刪除的收支和撤銷的報帳保留 30 天，到期前可以還原；記帳 app 的垃圾桶是同一份。</p>
+            <p class="subtle claims-empty" id="trashEmpty" hidden>垃圾桶是空的。</p>
+            <ul class="claims review-claims" id="trashList"></ul>
+          </section>
+        </div>
+
         <div id="ledger" hidden>
           <section class="hero ledger-hero" aria-labelledby="ledgerBalanceLabel">
             <div class="month-switch">
@@ -375,6 +388,7 @@
   <script src="claims.js"></script>
   <script src="form.js"></script>
   <script src="ledger.js"></script>
+  <script src="trash.js"></script>
   <script src="main.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer onload="startSignIn()"></script>
 </body>

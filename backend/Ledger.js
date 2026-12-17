@@ -138,7 +138,7 @@ function isValidSheetClaim(remote) {
 
 // Brings the claims sheet into the ledger: adds new claims, follows edits and review decisions on
 // unpaid ones, and moves unpaid claims deleted straight from the sheet to the trash. Withdrawn
-// claims leave the ledger when they are withdrawn (dropWithdrawnClaim). A paid claim keeps its
+// claims leave the ledger when they are withdrawn (trashWithdrawnClaim). A paid claim keeps its
 // amount and status, which came with the payment. Returns true on a change.
 function mergeSheetClaims(ledger, remoteClaims = sheetClaims()) {
   const before = JSON.stringify(ledger);
@@ -343,14 +343,25 @@ function applyLedgerPatch(ledger, patch) {
   return skipped;
 }
 
-// A withdrawn claim leaves the ledger at once, so merging never has to search the 操作紀錄 for it.
-// Call inside withLock.
-function dropWithdrawnClaim(id) {
+// A withdrawn claim leaves the ledger for its trash at once, so merging never has to search the
+// 操作紀錄 for it. The trash item keeps the sheet row and the receipt ids, so the web's 垃圾桶 can put
+// the claim back while Drive still holds the receipts (30 days). Call inside withLock.
+function trashWithdrawnClaim(row, fileIds) {
   const doc = readLedger();
   if (!doc) return;
-  const before = doc.ledger.claims.length;
-  doc.ledger.claims = doc.ledger.claims.filter((claim) => claim.id !== id || claim.status === "paid");
-  if (doc.ledger.claims.length !== before) writeLedger(doc.ledger, doc.version + 1);
+  const id = cellText(row[COL["id"]]);
+  const claim = doc.ledger.claims.find((item) => item.id === id);
+  if (claim && claim.status === "paid") return;
+  doc.ledger.claims = doc.ledger.claims.filter((item) => item !== claim);
+  doc.ledger.trash.push({
+    id: Utilities.getUuid(),
+    kind: "claim",
+    deletedAt: new Date().toISOString(),
+    record: claim || ledgerClaim(sheetClaims([row])[0]),
+    sheetRow: row.map((cell) => (cell instanceof Date ? cellText(cell) : cell)),
+    fileIds
+  });
+  writeLedger(doc.ledger, doc.version + 1);
 }
 
 // ---- Treasurer on the web ----
@@ -380,7 +391,16 @@ function ledgerView(doc) {
     months: monthFigures(ledger),
     // Nothing dated up to this day may change: the end of the last locked month, or "".
     lockedUntil: ledger.lockedMonths.length ? monthEnd([...ledger.lockedMonths].sort().pop()) : "",
-    categories: { income: INCOME_CATEGORIES, expense: CATEGORIES }
+    categories: { income: INCOME_CATEGORIES, expense: CATEGORIES },
+    trash: ledger.trash.map((item) => {
+      const record = item.record || {};
+      return {
+        id: item.id, kind: item.kind, deletedAt: item.deletedAt, date: record.date || "",
+        type: item.kind === "entry" ? record.type : "expense", amount: Number(record.amount || 0),
+        parent: record.parent || "", child: record.child || "", note: item.kind === "entry" ? record.note || "" : "",
+        person: record.person || "", activity: item.kind === "claim" ? claimActivity(record) : ""
+      };
+    })
   };
 }
 
@@ -489,7 +509,7 @@ function saveEntry(user, payload) {
   return ledgerView(doc);
 }
 
-// Deleted entries go to the app's trash, where they can be restored for 30 days.
+// Deleted entries go to the trash, where the app or the web's 垃圾桶 can restore them for 30 days.
 function trashEntry(user, payload) {
   requireTreasurer(user);
   const doc = withLock(() => changeLedger((ledger) => {
@@ -553,4 +573,49 @@ function revokePayment(id, target) {
   doc.ledger.entries = doc.ledger.entries.filter((entry) => entry.claimId !== id);
   Object.assign(claim, { status: LEDGER_STATUS[target], paymentDate: "", paymentAccountId: "" });
   writeLedger(doc.ledger, doc.version + 1);
+}
+
+// Puts a trash item back. An entry returns as it was; a claim returns with its payment, if it had
+// one. A claim withdrawn on the web gets its sheet row back and its receipts out of the Drive trash;
+// a web claim whose row is gone otherwise cannot return.
+function restoreTrash(user, payload) {
+  requireTreasurer(user);
+  let fileIds = [];
+  const doc = withLock(() => changeLedger((ledger) => {
+    const item = ledger.trash.find((trashItem) => trashItem.id === payload.id);
+    if (!item || !item.record) throw appError("not_found", "垃圾桶裡找不到這筆資料，可能已還原或過期。");
+    const record = { ...item.record };
+    if (item.kind === "entry") {
+      requireOpenDate(ledger, record.date);
+      if (record.claimId && !ledger.claims.some((claim) => claim.id === record.claimId)) {
+        throw appError("invalid", "這筆支出屬於一筆報銷，請先還原那筆報銷。");
+      }
+      if (ledger.entries.some((entry) => entry.id === record.id)) record.id = Utilities.getUuid();
+      ledger.entries.push(record);
+    } else {
+      if (item.linkedEntry) requireOpenDate(ledger, item.linkedEntry.date);
+      if (record.source === "web") {
+        const onSheet = dataRows(CLAIM_SHEET, CLAIM_HEADER.length).some((row) => cellText(row[COL["id"]]) === record.id);
+        if (!onSheet && !item.sheetRow) throw appError("invalid", "這筆報帳已從試算表刪除，無法還原。");
+        if (!onSheet) appendClaimRow(item.sheetRow);
+        fileIds = item.fileIds || [];
+      }
+      if (!ledger.claims.some((claim) => claim.id === record.id)) ledger.claims.push(record);
+      if (item.linkedEntry) ledger.entries.push({ ...item.linkedEntry, claimId: record.id });
+    }
+    ledger.trash = ledger.trash.filter((trashItem) => trashItem !== item);
+    appendLog(user.email, "restoreTrash", record.id || item.id);
+  }, { merge: true }));
+  untrashFiles(fileIds);
+  return ledgerView(doc);
+}
+
+function appendClaimRow(row) {
+  tab(CLAIM_SHEET, CLAIM_HEADER, true).appendRow(row.map(safeCell));
+}
+
+function untrashFiles(fileIds) {
+  fileIds.forEach((fileId) => {
+    try { DriveApp.getFileById(fileId).setTrashed(false); } catch (error) { console.error(error); }
+  });
 }

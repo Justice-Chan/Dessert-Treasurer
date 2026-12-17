@@ -4,6 +4,7 @@ All notable user-facing changes are recorded here.
 
 ## Unreleased
 
+- The web has a 垃圾桶 for the treasurer: entries deleted and claims withdrawn, on the web or in the app, can be restored for 30 days. A withdrawn claim returns with its sheet row and its receipts; the app's 垃圾桶 points to the web for those.
 - Claims have an 活動 field in the app, chosen from the app's activities or typed. Web claims carry the activity they were filed under; the 報銷 list shows it under the category, and searches and the claims CSV include it.
 - The web claim form lists the activities of the purchase date's month and the month before, grouped by month, and receipts are filed under that month's folder instead of the month the claim was sent.
 - New activity folders are named 泡芙實作課（第一堂）, （第二堂）…, counting sessions over the semester (Aug–Jan, Feb–Jul). The old 01_ folder names are no longer read.

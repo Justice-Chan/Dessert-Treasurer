@@ -12,10 +12,10 @@ const nextStatuses = {
   "已付款": ["已核准", "待審核", "退回"]
 };
 const statusClass = { "待審核": "pending", "已核准": "approved", "已付款": "paid", "退回": "rejected" };
-const viewLabels = { overview: "Overview", myClaims: "My claims", claimForm: "New claim", review: "Review", detail: "Claim", ledger: "Ledger", entryForm: "Entry" };
+const viewLabels = { overview: "Overview", myClaims: "My claims", claimForm: "New claim", review: "Review", detail: "Claim", ledger: "Ledger", entryForm: "Entry", trash: "Trash" };
 // Pages inside a section: the drawer highlights, and a reload returns to, the section's own page.
 const sectionOf = { detail: "review", entryForm: "ledger" };
-const treasurerViews = ["review", "detail", "ledger", "entryForm"];
+const treasurerViews = ["review", "detail", "ledger", "entryForm", "trash"];
 // The treasurer reviews their own claims along with everyone else's, so has no My claims page.
 const officerViews = ["myClaims"];
 // Summary rows with these labels feed the hero; every other row is a spending category.
@@ -85,6 +85,7 @@ function navigate(view) {
   if (view === "review") return openReview();
   if (view === "ledger") return openLedger();
   if (view === "entryForm") return openEntryForm();
+  if (view === "trash") return openTrash();
   clearReceipts();
   show(view);
   return view === "myClaims" ? loadMyClaims() : loadOverview();
@@ -178,6 +179,7 @@ function showUser(user) {
   $("#userName").textContent = user.name || (user.email || "").split("@")[0];
   $("#navReview").hidden = user.role !== "treasurer";
   $("#navLedger").hidden = user.role !== "treasurer";
+  $("#navTrash").hidden = user.role !== "treasurer";
   $("#navMyClaims").hidden = user.role === "treasurer";
 }
 

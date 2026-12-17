@@ -303,13 +303,36 @@ test("the backup folder is remembered by id, so renaming it keeps the backups to
   assert.equal(props.BACKUP_FOLDER_ID, "new-備份");
 });
 
-test("a withdrawn claim leaves the ledger at once, unless it was paid", async () => {
-  const { run, store } = await loadLedgerBackend();
-  run("writeLedger")({ ...emptyLedger(), claims: [{ id: id(1), status: "pending" }, { id: id(2), status: "paid" }] }, 1);
-  run("dropWithdrawnClaim")(id(1));
-  run("dropWithdrawnClaim")(id(2));
+test("a withdrawn claim moves to the trash with its row, and the web's 垃圾桶 puts it back", async () => {
+  const { call, run, store } = await loadLedgerBackend();
+  Object.assign(store, { appended: [], untrashed: [] });
+  run(`appendClaimRow = (row) => store.appended.push(row); untrashFiles = (ids) => store.untrashed.push(...ids);`);
+  run("writeLedger")({ ...emptyLedger(), claims: [{ id: id(1), source: "web", status: "pending", amount: 450 }, { id: id(2), status: "paid" }] }, 1);
+  const row = (n) => run(`(() => { const row = []; row[COL["id"]] = ${JSON.stringify(id(n))}; row[COL["金額"]] = 450; return row; })()`);
+  run("trashWithdrawnClaim")(row(1), ["f1"]);
+  run("trashWithdrawnClaim")(row(2), []);
   assert.deepEqual(plain(store.doc.ledger.claims.map((claim) => claim.id)), [id(2)]);
-  assert.equal(store.doc.version, 2);
+  assert.equal(store.doc.ledger.trash.length, 1);
+  const view = call("getLedger");
+  assert.deepEqual(plain(view.trash.map((item) => [item.kind, item.amount])), [["claim", 450]]);
+
+  const restored = call("restoreTrash", { id: view.trash[0].id });
+  assert.deepEqual(restored.trash, []);
+  assert.deepEqual(plain(store.doc.ledger.claims.map((claim) => claim.id)).sort(), [id(1), id(2)]);
+  assert.equal(plain(store.appended)[0][run("COL")["id"]], id(1));
+  assert.deepEqual(plain(store.untrashed), ["f1"]);
+  assert.throws(() => call("restoreTrash", { id: view.trash[0].id }), /找不到/);
+});
+
+test("a trashed entry comes back, unless its month is locked or its claim is gone", async () => {
+  const { call, run, store } = await loadLedgerBackend();
+  const entry = { id: "e1", type: "expense", date: "2026-11-03", parent: "行政庶務", child: "雜支", amount: 50, accountId: "cash" };
+  const trash = (record, n) => ({ id: `t${n}`, kind: "entry", deletedAt: "2026-11-04T00:00:00Z", record });
+  run("writeLedger")({ ...emptyLedger(), trash: [trash(entry, 1), trash({ ...entry, id: "e2", date: "2026-10-03" }, 2), trash({ ...entry, id: "e3", claimId: id(9) }, 3)], lockedMonths: ["2026-10"] }, 1);
+  call("restoreTrash", { id: "t1" });
+  assert.deepEqual(plain(store.doc.ledger.entries.map((item) => item.id)), ["e1"]);
+  assert.throws(() => call("restoreTrash", { id: "t2" }), /鎖定/);
+  assert.throws(() => call("restoreTrash", { id: "t3" }), /先還原那筆報銷/);
 });
 
 test("the app's changes go in record by record, and the web's edits to the same records win", async () => {

@@ -27,8 +27,14 @@ function restoreTrashItems(ids) {
     .sort((a, b) => (a.kind === "claim" ? -1 : 1) - (b.kind === "claim" ? -1 : 1));
   let restored = 0;
   let skipped = 0;
+  let onWeb = 0;
 
   items.forEach((item) => {
+    // A claim withdrawn on the web needs its sheet row and receipts back, which only the web can do.
+    if (item.sheetRow) {
+      onWeb += 1;
+      return;
+    }
     const target = item.kind === "entry" ? state.entries : state.claims;
     const record = { ...item.record };
     const locked = item.kind === "entry" ? affectsLockedBalance(record.date) : isMonthLocked(record.date);
@@ -51,10 +57,11 @@ function restoreTrashItems(ids) {
     restored += 1;
   });
 
-  if (!restored) return toast("沒有可還原的項目；已鎖定月份需先到「對帳」解鎖。");
+  if (!restored) return toast(onWeb ? "網頁撤銷的報帳請到報帳網站的「垃圾桶」還原。" : "沒有可還原的項目；已鎖定月份需先到「對帳」解鎖。");
   selectedTrashIds.clear();
   if (!saveState()) return;
-  toast(skipped ? `已還原 ${restored} 筆；${skipped} 筆因已鎖定或相依資料而保留。` : `已還原 ${restored} 筆項目。`);
+  const kept = [skipped && `${skipped} 筆因已鎖定或相依資料而保留`, onWeb && `${onWeb} 筆網頁撤銷的報帳請到報帳網站還原`].filter(Boolean);
+  toast(kept.length ? `已還原 ${restored} 筆；${kept.join("，")}。` : `已還原 ${restored} 筆項目。`);
 }
 
 async function permanentlyDeleteTrashItems(ids) {

@@ -478,6 +478,9 @@ button.receipt-file { color: var(--accent); cursor: pointer; }
 .review-claims li { padding: 0; }
 button.review-row { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 12px; padding: 12px 8px; margin: 0 -8px; width: calc(100% + 16px); border-radius: 8px; }
 button.review-row:hover { background: var(--field); }
+.trash-note { margin: 4px 0 14px; }
+.trash-row { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 12px; }
+.trash-row .link { min-height: 0; padding-top: 2px; }
 .review-row .claim-meta { margin-top: 2px; }
 /* As tall as the first line, so the chevron sits level with the amount. */
 .chevron { color: var(--muted); opacity: 0.6; font-size: 1.25rem; line-height: 1.6; }

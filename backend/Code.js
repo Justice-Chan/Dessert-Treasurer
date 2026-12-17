@@ -91,6 +91,7 @@ const actions = () => ({
   getLedger,
   saveEntry,
   trashEntry,
+  restoreTrash,
   payClaim
 });
 
