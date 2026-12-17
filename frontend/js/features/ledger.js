@@ -63,8 +63,10 @@ function resetClaimForm() {
   $("#claimPaidOption").hidden = true;
   setDateValue("claimDate", today());
   setCategoryEditor("claim", "expense", "", "");
-  // The activity list offers the app's activities, newest first; any other name can be typed.
-  setRenderedHtml($("#claimActivityOptions"), [...new Set([...state.activities].sort((a, b) => String(b.date).localeCompare(String(a.date))).map((activity) => activity.name))]
+  // The activity list offers the web's activity folders of this month and last, as officers file
+  // them, then the app's activities, newest first; any other name can be typed.
+  const appActivities = [...state.activities].sort((a, b) => String(b.date).localeCompare(String(a.date))).map((activity) => activity.name);
+  setRenderedHtml($("#claimActivityOptions"), [...new Set([...cloudActivities, ...appActivities])]
     .map((name) => `<option value="${escapeHtml(name)}"></option>`).join(""));
   $("#claimActivity").title = "";
   $("#claimFiles").value = "";

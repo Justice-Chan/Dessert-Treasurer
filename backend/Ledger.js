@@ -248,7 +248,7 @@ function syncLedger(payload) {
   const baseVersion = Number.isInteger(payload.baseVersion) ? payload.baseVersion : -1;
   const upload = payload.ledger === undefined ? null : cleanLedger(payload.ledger);
   const patch = payload.patch === undefined ? null : cleanPatch(payload.patch);
-  return withLock(() => {
+  const reply = withLock(() => {
     const doc = readLedger();
     let version = doc ? doc.version : 0;
     let ledger = doc ? doc.ledger : null;
@@ -269,6 +269,8 @@ function syncLedger(payload) {
     }
     return { version, ledger, conflict, skipped, categories: CATEGORIES };
   });
+  // Listed outside the lock: reading Drive folders can be slow.
+  return { ...reply, activities: recentActivityLabels() };
 }
 
 const PATCH_KEYS = LEDGER_KEYS.filter((key) => key !== "lockedMonths");
@@ -412,7 +414,7 @@ function nextMonth(month) {
 
 function getLedger(user) {
   requireTreasurer(user);
-  return withLock(() => {
+  const reply = withLock(() => {
     const doc = readLedger();
     if (!doc) throw missingLedger();
     return ledgerView(mergeSheetClaims(doc.ledger) ? writeLedger(doc.ledger, doc.version + 1) : doc);

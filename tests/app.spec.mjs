@@ -642,7 +642,7 @@ test("the first sync uploads the app's books, then takes the cloud copy with web
     expect(request.secret).toBe("s".repeat(32));
     calls.push(request.payload);
     const data = request.payload.ledger
-      ? { version: 1, conflict: false, ledger: { ...request.payload.ledger, claims: [webClaim(1, "網頁幹部")] }, categories: { "行政庶務": ["雜支"], "新分類": ["新副項"] } }
+      ? { version: 1, conflict: false, ledger: { ...request.payload.ledger, claims: [webClaim(1, "網頁幹部")] }, categories: { "行政庶務": ["雜支"], "新分類": ["新副項"] }, activities: ["泡芙實作課（第二堂）"] }
       : { version: 0, conflict: false, ledger: null };
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, data }) });
   });
@@ -654,6 +654,9 @@ test("the first sync uploads the app's books, then takes the cloud copy with web
   // Categories come from the backend and survive a reload.
   await expect(page.locator("#claimParent option")).toContainText(["行政庶務", "新分類", "其他"]);
   expect(await page.evaluate(() => state.ledgerSync)).toEqual({ version: 1, dirty: false });
+  // The claim form offers the web's activity folders first.
+  await page.locator("#newClaim").click();
+  expect(await page.locator("#claimActivityOptions option").first().getAttribute("value")).toBe("泡芙實作課（第二堂）");
 });
 
 test("changes upload record by record, and the web's edits to the same record win", async ({ page }) => {

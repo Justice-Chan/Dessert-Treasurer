@@ -428,6 +428,9 @@ button.row-action::after { content: ""; position: absolute; inset: -8px -4px; }
 button.row-action:hover, button.row-action:focus-visible { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 button.row-action.danger:hover, button.row-action.danger:focus-visible { border-color: var(--error); color: var(--error); background: color-mix(in srgb, var(--error) 10%, transparent); }
 .edit-note { margin-top: 2px; }
+.form-help { margin: 8px 0 18px; color: var(--muted); font-size: 0.875rem; }
+.form-help summary { cursor: pointer; width: max-content; color: var(--text); font-weight: 600; }
+.form-help ul { margin: 8px 0 0; padding-left: 1.2em; display: grid; gap: 4px; }
 .claim-form :disabled { opacity: 0.55; cursor: not-allowed; }
 .claim-note { margin-top: 4px; color: var(--error); font-size: 0.875rem; overflow-wrap: anywhere; }
 

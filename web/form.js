@@ -145,6 +145,8 @@ function setFormMode(claim) {
   const note = fixedAmount ? "這筆申請已付款，金額不能修改。" : claim?.status === "退回" || claim?.status === "已核准" ? "儲存後會重新送審。" : "";
   $("#editNote").textContent = note;
   $("#editNote").hidden = !note;
+  // The help is for a new claim; editing hides it.
+  $("#claimHelp").hidden = Boolean(claim);
   $("#claimAmount").disabled = fixedAmount;
 }
 

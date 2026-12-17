@@ -106,23 +106,26 @@ function parseChineseNumber(text) {
 
 const sessionLabel = (name, session) => `${name}（第${chineseNumber(session)}堂）`;
 
+// An activity folder's name and session; label is set only for the 泡芙實作課（第二堂） form.
+function parseActivityFolder(folder) {
+  const name = folder.getName();
+  const suffix = name.match(SESSION_SUFFIX);
+  const prefix = name.match(ACTIVITY_PREFIX);
+  if (suffix) {
+    const base = name.slice(0, suffix.index).trim();
+    const session = parseChineseNumber(suffix[1]);
+    return { folder, id: folder.getId(), name: base, session, label: sessionLabel(base, session) };
+  }
+  return { folder, id: folder.getId(), name: prefix ? name.slice(prefix[0].length) : name, session: prefix ? Number(prefix[1]) : 0 };
+}
+
 function activityFolders(month) {
   if (!month) return [];
   const folders = [];
   const iterator = month.getFolders();
   while (iterator.hasNext()) {
     const folder = iterator.next();
-    if (folder.isTrashed()) continue;
-    const name = folder.getName();
-    const suffix = name.match(SESSION_SUFFIX);
-    const prefix = name.match(ACTIVITY_PREFIX);
-    if (suffix) {
-      const base = name.slice(0, suffix.index).trim();
-      const session = parseChineseNumber(suffix[1]);
-      folders.push({ folder, id: folder.getId(), name: base, session, label: sessionLabel(base, session) });
-    } else {
-      folders.push({ folder, id: folder.getId(), name: prefix ? name.slice(prefix[0].length) : name, session: prefix ? Number(prefix[1]) : 0 });
-    }
+    if (!folder.isTrashed()) folders.push(parseActivityFolder(folder));
   }
   // An older folder shows its number only when the month holds more than one folder with its name.
   const counts = folders.reduce((map, item) => map.set(item.name, (map.get(item.name) || 0) + 1), new Map());
@@ -165,6 +168,11 @@ function monthActivities(month) {
 function listActivities(user, payload) {
   const month = /^\d{4}-\d{2}$/.test(payload.month || "") ? payload.month : currentMonth();
   return [...monthActivities(month), ...monthActivities(monthBefore(month))];
+}
+
+// For the desktop app's claim form: this month's and last month's activity names, newest month first.
+function recentActivityLabels() {
+  return [...new Set(listActivities(null, {}).map((activity) => activity.label))];
 }
 
 // Picks an existing activity folder of the month or the month before by id, or creates one in the

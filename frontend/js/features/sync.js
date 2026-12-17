@@ -12,6 +12,8 @@ let ledgerUploadTimer = 0;
 // The ledger as last agreed with the cloud, or null when that is unknown (a change was left
 // unsent last time). saveState compares against it to tell whether the books changed.
 let agreedLedgerJson = null;
+// The web's activity folders of this month and last, from the last sync, for the claim form.
+let cloudActivities = [];
 
 const ledgerJson = () => JSON.stringify(Object.fromEntries(ledgerKeys.map((key) => [key, state[key]])));
 const webSyncReady = () => Boolean(state.webSync.url && state.webSync.secret);
@@ -163,6 +165,7 @@ function applyCloudLedger(reply) {
   state = normalizeState({ ...state, ...Object.fromEntries(ledgerKeys.map((key) => [key, reply.ledger[key]])) });
   state.ledgerSync = { version: reply.version, dirty: false };
   agreedLedgerJson = ledgerJson();
+  if (Array.isArray(reply.activities)) cloudActivities = reply.activities.filter((name) => typeof name === "string" && name);
   // The backend owns the expense categories; a change there redraws this app's category lists.
   const fresh = normalizeCategoryTree(reply.categories);
   if (fresh && JSON.stringify(fresh) !== JSON.stringify(state.expenseCategories)) {
