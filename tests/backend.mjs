@@ -122,16 +122,6 @@ test("the claim form lists the month and the month before, and either month's ac
   assert.equal(run("monthBefore")("2027-01"), "2026-12");
 });
 
-test("old claim activities take their folder's new name, and unclear ones are left alone", async () => {
-  const month = folder("2026-11", "m11", [folder("泡芙實作課（第一堂）", "p1"), folder("泡芙實作課（第二堂）", "p2"), folder("野餐（第一堂）", "y1")]);
-  const { run } = await loadBackend({ month });
-  const row = (activity) => run(`(() => { const row = []; row[COL["消費日期"]] = "2026-11-03"; row[COL["建立時間"]] = "2026-11-04T00:00:00Z"; row[COL["活動／社課"]] = ${JSON.stringify(activity)}; return row; })()`);
-  assert.equal(run("relabelFor")(row("野餐")), "野餐（第一堂）");
-  assert.equal(run("relabelFor")(row("泡芙實作課（第 1 堂）")), "");
-  assert.equal(run("relabelFor")(row("野餐（第一堂）")), "野餐（第一堂）");
-  assert.equal(run("relabelFor")(row("期末聚餐")), "期末聚餐");
-});
-
 test("the sync secret must match exactly", async () => {
   const { run } = await loadBackend();
   const verify = run("verifySyncSecret");

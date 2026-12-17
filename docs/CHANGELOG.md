@@ -9,7 +9,7 @@ All notable user-facing changes are recorded here.
 - New activity folders are named 泡芙實作課（第一堂）, （第二堂）…, counting sessions over the semester (Aug–Jan, Feb–Jul); older 01_ folders still work.
 - The web claim form has a short 怎麼填？ guide for officers.
 - The app's claim 活動 list offers the web's activity folders of this month and last month first, so both sides use the same names.
-- `backend/Relabel.js` renames the activity of claims sent before the new folder names to their folder's new name (one-time; run in the Apps Script editor).
+- Claims sent before the new folder names were renamed to their folder's new name (a one-time script, since removed).
 - 總覽's latest records show only the rows that fit whole beside the month card.
 - `scripts/readme-screenshots.mjs` retakes the README screenshots from made-up records.
 - The web's 記帳 page has a search covering every month, which also finds a claim payment by its claim's activity; it shows the count and net of what it found, and claim payments show who was paid and the activity instead of receipt links.
