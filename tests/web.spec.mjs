@@ -221,6 +221,7 @@ test("the treasurer edits their own claim from its detail page and returns there
   await page.locator("#detailEdit button").click();
   await page.locator("#claimSubmit").click();
   await expect(page.locator("#message")).toHaveText("已儲存修改。");
+  expect(backend.calls.find(([action]) => action === "editRequest")[1].editId).toMatch(/^[0-9a-f-]{36}$/);
   await expect(page.locator("#detail")).toBeVisible();
   expect(backend.calls.find(([action]) => action === "getRequest")[1]).toEqual({ id: "c2" });
   // Someone else's claim has no edit button.

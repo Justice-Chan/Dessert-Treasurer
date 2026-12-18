@@ -636,7 +636,7 @@ function restoreTrash(user, payload) {
 }
 
 function appendClaimRow(row) {
-  tab(CLAIM_SHEET, CLAIM_HEADER, true).appendRow(row.map(safeCell));
+  claimTab().appendRow(row.map(safeCell));
 }
 
 function untrashFiles(fileIds) {

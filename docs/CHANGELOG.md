@@ -4,6 +4,8 @@ All notable user-facing changes are recorded here.
 
 ## Unreleased
 
+- Saving a claim edit again after a lost reply no longer adds its receipts twice.
+- Claims keep their activity folder's id (new 活動資料夾 id column), so new receipts still find the folder after it is renamed in Drive.
 - Sending a claim again after a lost reply no longer files it twice: the form makes the claim's id when it opens.
 - 權限表 is kept for five minutes instead of read on every call; someone just added can still sign in at once.
 - Creating a new activity folder lists the semester's other months outside the lock, so claims sent at the same time wait less.

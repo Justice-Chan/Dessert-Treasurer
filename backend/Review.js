@@ -58,7 +58,7 @@ function reviewRequest(user, payload) {
   });
 }
 
-// 狀態 through 更新時間 are the last five columns, written as one range. Call inside withLock.
+// 狀態 through 更新時間 are five columns in a row, written as one range. Call inside withLock.
 function setSheetStatus(index, status, email, note) {
   const now = new Date().toISOString();
   tab(CLAIM_SHEET).getRange(index + 2, COL["狀態"] + 1, 1, 5)
@@ -85,8 +85,17 @@ function getAttachment(user, payload) {
 
 // The applicant edits their own claim: any field, the activity and the receipts. A paid claim keeps
 // its amount and status; an approved or rejected one goes back to 待審核 for another look.
+// The form sends an id for each edit, so a retry after a lost reply gets the saved result instead of
+// adding its receipts twice.
+const EDIT_CACHE_SECONDS = 21600;
+
 function editRequest(user, payload) {
   const id = typeof payload.id === "string" ? payload.id.trim() : "";
+  const cache = CacheService.getScriptCache();
+  const editKey = typeof payload.editId === "string" && CLAIM_ID_PATTERN.test(payload.editId) ? `edit:${user.email}:${payload.editId}` : "";
+  const saved = () => (editKey ? JSON.parse(cache.get(editKey) || "null") : null);
+  const earlier = saved();
+  if (earlier) return earlier;
   const added = decodeAttachments(payload.attachments);
   const owner = (user.name || user.email.split("@")[0]).replace(/[^\p{L}\p{N}_-]/gu, "") || "applicant";
   const findRow = () => {
@@ -116,6 +125,8 @@ function editRequest(user, payload) {
       created.push(plan.activity.folder.createFile(Utilities.newBlob(file.bytes, file.mimeType, name)));
     });
     const result = withLock(() => {
+      const done = saved();
+      if (done) return { done };
       const { index, row } = findRow();
       const status = cellText(row[COL["狀態"]]);
       const claim = validateClaim({ ...payload, amount: status === STATUS_PAID ? Number(row[COL["金額"]]) : payload.amount });
@@ -125,16 +136,25 @@ function editRequest(user, payload) {
       next[COL["主項目"]] = claim.parent;
       next[COL["副項目"]] = claim.child;
       next[COL["活動／社課"]] = plan.activity.label;
+      if (plan.moving) next[COL["活動資料夾 id"]] = plan.activity.folder.getId();
       next[COL["店家"]] = claim.vendor;
       next[COL["說明"]] = claim.description;
       next[COL["附件"]] = [...plan.keep, ...created.map((file) => file.getId())].join(",");
       if (status === STATUS_REJECTED || status === STATUS_APPROVED) next[COL["狀態"]] = STATUS_PENDING;
       next[COL["更新時間"]] = new Date().toISOString();
-      tab(CLAIM_SHEET).getRange(index + 2, 1, 1, CLAIM_HEADER.length).setValues([next.map((cell) => safeCell(cellText(cell)))]);
+      claimTab().getRange(index + 2, 1, 1, CLAIM_HEADER.length).setValues([next.map((cell) => safeCell(cellText(cell)))]);
       appendLog(user.email, "editRequest", id);
       forgetSummary();
-      return claimFromRow(next);
+      const edited = claimFromRow(next);
+      if (editKey) cache.put(editKey, JSON.stringify(edited), EDIT_CACHE_SECONDS);
+      return edited;
     });
+    if (result.done) {
+      created.forEach((file) => {
+        try { file.setTrashed(true); } catch (cleanupError) { console.error(cleanupError); }
+      });
+      return result.done;
+    }
     // Receipts follow a changed activity into its folder; removed ones go to the Drive trash.
     if (plan.moving) plan.keep.forEach((fileId) => {
       try { DriveApp.getFileById(fileId).moveTo(plan.activity.folder); } catch (error) { console.error(error); }
@@ -151,17 +171,23 @@ function editRequest(user, payload) {
   }
 }
 
-// The folder a claim's receipts live in: its first receipt's folder, else the activity folder of the
-// same name in its purchase month or the month before, else the purchase month's folder. A folder
-// deleted by hand in Drive is skipped, so new receipts never land in the trash. Call inside withLock.
+// The folder a claim's receipts live in: its activity folder by id, else its first receipt's folder,
+// else the activity folder of the same name in its purchase month or the month before (claims sent
+// before the id was kept), else the purchase month's folder. A folder deleted by hand in Drive is
+// skipped, so new receipts never land in the trash. Call inside withLock.
 function claimFolder(row, fileIds) {
-  try {
-    if (fileIds.length) {
-      const folder = DriveApp.getFileById(fileIds[0]).getParents().next();
-      if (!folder.isTrashed()) return folder;
+  const folderId = cellText(row[COL["活動資料夾 id"]]);
+  const lookups = [
+    () => folderId && DriveApp.getFolderById(folderId),
+    () => fileIds.length && DriveApp.getFileById(fileIds[0]).getParents().next()
+  ];
+  for (const lookup of lookups) {
+    try {
+      const folder = lookup();
+      if (folder && !folder.isTrashed()) return folder;
+    } catch (error) {
+      console.error(error);
     }
-  } catch (error) {
-    console.error(error);
   }
   const month = cellText(row[COL["消費日期"]]).slice(0, 7);
   const label = cellText(row[COL["活動／社課"]]);

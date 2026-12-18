@@ -150,11 +150,12 @@ function setFormMode(claim) {
   $("#claimAmount").disabled = fixedAmount;
 }
 
-// A new claim's id, made when the form opens, so sending it again after a lost reply finds the same claim.
-let newClaimId = "";
+// Made when the form opens: a new claim's id, or an edit's. Sending again after a lost reply then finds
+// what was saved instead of saving it twice.
+let sendId = "";
 
 function openClaimForm() {
-  newClaimId = crypto.randomUUID();
+  sendId = crypto.randomUUID();
   $("#claimForm").reset();
   selectedFiles = [];
   setFormMode(null);
@@ -191,6 +192,7 @@ async function loadSavedReceipts(claim) {
 }
 
 function openEditForm(claim) {
+  sendId = crypto.randomUUID();
   $("#claimForm").reset();
   selectedFiles = [];
   fillParentOptions();
@@ -450,7 +452,7 @@ async function submitClaim(event) {
   showMessage("正在上傳，請不要關閉頁面。", false, true);
   try {
     await callBackend("submitRequest", {
-      id: newClaimId,
+      id: sendId,
       date: $("#claimDate").value,
       amount,
       parent,
@@ -478,6 +480,7 @@ async function saveEdit(fields) {
     const fresh = selectedFiles.filter((file) => file.existingIndex === undefined);
     await callBackend("editRequest", {
       id: editingClaim.id,
+      editId: sendId,
       ...fields,
       vendor: $("#claimVendor").value,
       description: $("#claimDescription").value,

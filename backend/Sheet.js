@@ -21,6 +21,20 @@ function tab(name, header, create) {
   return sheet;
 }
 
+// The claims tab. A column added to CLAIM_HEADER after the tab was made gets its header and plain-text
+// format the first time a claim is written. Call inside withLock.
+function claimTab() {
+  const sheet = tab(CLAIM_SHEET, CLAIM_HEADER, true);
+  const width = sheet.getLastColumn();
+  if (width < CLAIM_HEADER.length) {
+    const missing = CLAIM_HEADER.length - sheet.getMaxColumns();
+    if (missing > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), missing);
+    sheet.getRange(1, width + 1, sheet.getMaxRows(), CLAIM_HEADER.length - width).setNumberFormat("@");
+    sheet.getRange(1, width + 1, 1, CLAIM_HEADER.length - width).setValues([CLAIM_HEADER.slice(width)]);
+  }
+  return sheet;
+}
+
 function dataRows(name, width) {
   const sheet = tab(name);
   if (!sheet || sheet.getLastRow() < 2) return [];

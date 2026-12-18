@@ -20,7 +20,7 @@ const LOG_HEADER = ["時間", "操作者 email", "動作", "目標 id"];
 const CLAIM_SHEET = "報帳申請";
 const CLAIM_HEADER = [
   "id", "建立時間", "申請人 email", "申請人姓名", "消費日期", "金額", "主項目", "副項目", "活動／社課",
-  "店家", "說明", "附件", "狀態", "審核人", "審核時間", "審核備註", "更新時間"
+  "店家", "說明", "附件", "狀態", "審核人", "審核時間", "審核備註", "更新時間", "活動資料夾 id"
 ];
 const COL = Object.fromEntries(CLAIM_HEADER.map((name, index) => [name, index]));
 

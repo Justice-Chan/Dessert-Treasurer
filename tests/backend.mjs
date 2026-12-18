@@ -252,7 +252,7 @@ test("a claim sent twice with the same id is saved once", async () => {
   const rows = run(`(() => {
     const rows = [];
     dataRows = () => rows;
-    tab = () => ({ appendRow: (row) => rows.push(row) });
+    tab = () => ({ appendRow: (row) => rows.push(row), getLastColumn: () => CLAIM_HEADER.length });
     appendLog = () => {};
     return rows;
   })()`);
@@ -261,7 +261,53 @@ test("a claim sent twice with the same id is saved once", async () => {
   assert.equal(run("submitRequest")(officer, payload).id, id(1));
   assert.equal(run("submitRequest")(officer, payload).id, id(1));
   assert.equal(rows.length, 1);
+  assert.equal(rows[0][run("COL")["活動資料夾 id"]], "a1");
   assert.throws(() => run("submitRequest")({ ...officer, email: "q@example.com" }, payload), /重複/);
+});
+
+test("an edit sent twice with the same id is saved once", async () => {
+  const { run } = await loadBackend();
+  const writes = run(`(() => {
+    const writes = [];
+    const row = []; row[COL["id"]] = "c1"; row[COL["申請人 email"]] = "p@example.com"; row[COL["狀態"]] = STATUS_APPROVED;
+    row[COL["消費日期"]] = "2026-11-01"; row[COL["金額"]] = 100;
+    dataRows = () => [row];
+    claimTab = () => ({ getRange: () => ({ setValues: (values) => writes.push(values) }) });
+    appendLog = () => {};
+    return writes;
+  })()`);
+  const officer = { email: "p@example.com", name: "乙", role: "officer" };
+  const edit = claim({ id: "c1", editId: id(6), amount: 200 });
+  assert.equal(run("editRequest")(officer, edit).amount, 200);
+  assert.equal(run("editRequest")(officer, edit).status, "待審核");
+  assert.equal(writes.length, 1);
+  run("editRequest")(officer, { ...edit, editId: id(7) });
+  assert.equal(writes.length, 2);
+});
+
+test("a claim's receipts go to its activity folder by id, even after the folder is renamed", async () => {
+  const renamed = folder("野餐（改名）", "a1");
+  const { run } = await loadBackend({ month: folder("2026-11", "m", [renamed]) });
+  run("(renamed) => { const root = DriveApp.getFolderById('root'); DriveApp.getFolderById = (folderId) => (folderId === 'a1' ? renamed : root); }")(renamed);
+  const row = (folderId) => run(`(() => { const row = []; row[COL["消費日期"]] = "2026-11-02"; row[COL["活動／社課"]] = "野餐（第一堂）"; row[COL["活動資料夾 id"]] = ${JSON.stringify(folderId)}; return row; })()`);
+  assert.equal(run("claimFolder")(row("a1"), []).getId(), "a1");
+  // Sent before the id was kept: the old name no longer matches, so the month's folder.
+  assert.equal(run("claimFolder")(row(""), []).getId(), "m");
+});
+
+test("a column added to the claims tab gets its header the first time a claim is written", async () => {
+  const { run } = await loadBackend();
+  const calls = run(`(() => {
+    const calls = [];
+    const range = (row, column, rows, columns) => ({
+      setNumberFormat: (format) => calls.push(["format", column, columns, format]),
+      setValues: (values) => calls.push(["header", column, values[0]])
+    });
+    tab = () => ({ getLastColumn: () => 17, getMaxColumns: () => 26, getMaxRows: () => 1000, getRange: range });
+    return calls;
+  })()`);
+  run("claimTab")();
+  assert.deepEqual(plain(calls), [["format", 18, 1, "@"], ["header", 18, ["活動資料夾 id"]]]);
 });
 
 test("a new activity's folder is made under the lock, and the semester's other months are listed outside it", async () => {

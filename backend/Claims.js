@@ -240,7 +240,8 @@ function submitRequest(user, payload) {
       row[COL["審核時間"]] = "";
       row[COL["審核備註"]] = "";
       row[COL["更新時間"]] = now;
-      tab(CLAIM_SHEET, CLAIM_HEADER, true).appendRow(row.map(safeCell));
+      row[COL["活動資料夾 id"]] = folder.getId();
+      claimTab().appendRow(row.map(safeCell));
       appendLog(user.email, "submitRequest", id);
       forgetSummary();
       return false;
