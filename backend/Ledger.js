@@ -251,6 +251,7 @@ function syncLedger(payload) {
     const conflict = Boolean(upload) && baseVersion !== version;
     let skipped = 0;
     let changed = false;
+    const paidBefore = new Set(ledger ? ledger.claims.filter((claim) => claim.status === "paid").map((claim) => claim.id) : []);
     if (upload && !conflict) {
       ledger = upload;
       changed = true;
@@ -260,13 +261,37 @@ function syncLedger(payload) {
       changed = true;
     }
     if (ledger) {
-      changed = mergeSheetClaims(ledger) || changed;
+      const rows = dataRows(CLAIM_SHEET, CLAIM_HEADER.length);
+      if (followAppPayments(ledger, rows, paidBefore)) forgetSummary();
+      changed = mergeSheetClaims(ledger, sheetClaims(rows)) || changed;
       if (changed) writeLedger(ledger, (version += 1));
     }
     return { version, ledger, conflict, skipped, categories: CATEGORIES };
   });
   // Listed outside the lock: reading Drive folders can be slow.
   return { ...reply, activities: recentActivityLabels() };
+}
+
+// Payments recorded in the app reach the sheet, so applicants see 已付款; a payment the app takes
+// back returns the row to the claim's status. A row marked 已付款 by hand with no payment is left
+// for the treasurer (webPaid). Updates rows in place. Call inside withLock.
+function followAppPayments(ledger, rows, paidBefore) {
+  const indexById = new Map(rows.map((row, index) => [cellText(row[COL["id"]]), index]));
+  let changed = false;
+  ledger.claims.forEach((claim) => {
+    const index = claim.source === "web" ? indexById.get(claim.id) : undefined;
+    if (index === undefined) return;
+    const row = rows[index];
+    const current = cellText(row[COL["狀態"]]);
+    const target = claim.status === "paid" ? STATUS_PAID
+      : current === STATUS_PAID && paidBefore.has(claim.id) ? SHEET_STATUS[claim.status] : "";
+    if (!target || target === current) return;
+    setSheetStatus(index, target, cellText(row[COL["審核人"]]), cellText(row[COL["審核備註"]]));
+    row[COL["狀態"]] = target;
+    appendLog("記帳 app", `syncLedger:${target}`, claim.id);
+    changed = true;
+  });
+  return changed;
 }
 
 const PATCH_KEYS = LEDGER_KEYS.filter((key) => key !== "lockedMonths");

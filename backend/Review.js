@@ -170,9 +170,10 @@ function withdrawRequest(user, payload) {
     if (!WITHDRAWABLE.includes(cellText(row[COL["狀態"]]))) {
       throw appError("invalid", "已核准或已付款的申請不能撤銷，請聯絡總務。");
     }
+    // The ledger's trash first: if writing it fails, the row stays and nothing is lost.
+    trashWithdrawnClaim(row, attachmentIds(row));
     tab(CLAIM_SHEET).deleteRow(index + 2);
     appendLog(user.email, "withdrawRequest", id);
-    trashWithdrawnClaim(row, attachmentIds(row));
     forgetSummary();
     return attachmentIds(row);
   });

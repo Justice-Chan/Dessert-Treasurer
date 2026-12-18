@@ -145,8 +145,8 @@ async function loadLedgerBackend(sheet = [], withdrawn = []) {
     readLedger = () => store.doc && JSON.parse(JSON.stringify(store.doc));
     writeLedger = (ledger, version) => (store.doc = JSON.parse(JSON.stringify({ version, savedAt: "now", ledger })));
     sheetClaims = () => store.sheet;
-    dataRows = () => store.sheet.map((claim) => { const row = []; row[COL["id"]] = claim.id; return row; });
-    setSheetStatus = (index, status) => store.statuses.push([store.sheet[index].id, status]);
+    dataRows = () => store.sheet.map((claim) => { const row = []; row[COL["id"]] = claim.id; row[COL["狀態"]] = claim.status; return row; });
+    setSheetStatus = (index, status) => { store.statuses.push([store.sheet[index].id, status]); store.sheet[index].status = status; };
     appendLog = () => {};
   `);
   const treasurer = { email: "t@example.com", role: "treasurer" };
@@ -209,6 +209,42 @@ test("the app's upload is refused when the cloud ledger moved on", async () => {
   assert.deepEqual(plain(store.doc.ledger.lockedMonths), []);
   assert.equal(sync({ baseVersion: 1, ledger: { ...first.ledger, lockedMonths: ["2026-10"] } }).version, 2);
   assert.deepEqual(plain(store.doc.ledger.lockedMonths), ["2026-10"]);
+});
+
+test("a payment recorded in the app reaches the sheet, and taking it back there undoes it", async () => {
+  const { run, store } = await loadLedgerBackend([sheetClaim(1, "已核准"), sheetClaim(2, "已付款")]);
+  const sync = (payload) => plain(run("syncLedger")(payload));
+  const first = sync({ baseVersion: 0, ledger: emptyLedger() });
+  // Marked 已付款 by hand with no payment: left for the treasurer to record.
+  assert.deepEqual(plain(store.statuses), []);
+  const approved = first.ledger.claims.find((item) => item.id === id(1));
+  const paid = { ...approved, status: "paid", paymentDate: "2026-11-05", paymentAccountId: "cash" };
+  sync({ baseVersion: 1, patch: { records: { claims: [{ id: id(1), base: approved, next: paid }] } } });
+  assert.deepEqual(plain(store.statuses), [[id(1), "已付款"]]);
+  sync({ baseVersion: 2, patch: { records: { claims: [{ id: id(1), base: paid, next: { ...approved, status: "pending" } }] } } });
+  assert.deepEqual(plain(store.statuses), [[id(1), "已付款"], [id(1), "待審核"]]);
+  assert.equal(store.doc.ledger.claims.find((item) => item.id === id(1)).status, "pending");
+  assert.equal(store.doc.ledger.claims.find((item) => item.id === id(2)).webPaid, true);
+});
+
+test("a withdrawal keeps its sheet row when the ledger cannot take the claim", async () => {
+  const { run } = await loadBackend();
+  const calls = run(`(() => {
+    const calls = [];
+    const row = []; row[COL["id"]] = "c1"; row[COL["申請人 email"]] = "p@example.com"; row[COL["狀態"]] = STATUS_PENDING;
+    dataRows = () => [row];
+    tab = () => ({ deleteRow: (n) => calls.push("deleteRow " + n) });
+    appendLog = () => calls.push("log");
+    trashWithdrawnClaim = () => { calls.push("ledger"); if (globalThis.failLedger) throw new Error("too big"); };
+    return calls;
+  })()`);
+  const officer = { email: "p@example.com", role: "officer" };
+  run("globalThis.failLedger = true");
+  assert.throws(() => run("withdrawRequest")(officer, { id: "c1" }), /too big/);
+  assert.deepEqual(plain(calls), ["ledger"]);
+  run("globalThis.failLedger = false");
+  run("withdrawRequest")(officer, { id: "c1" });
+  assert.deepEqual(plain(calls), ["ledger", "ledger", "deleteRow 2", "log"]);
 });
 
 test("the web's ledger page gets the books with their monthly figures", async () => {

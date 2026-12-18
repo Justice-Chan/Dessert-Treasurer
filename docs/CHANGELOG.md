@@ -4,6 +4,8 @@ All notable user-facing changes are recorded here.
 
 ## Unreleased
 
+- A claim paid in the app shows 已付款 to its applicant after the next sync; a payment taken back in the app sets the claim's status back on the web.
+- Withdrawing a claim saves it to the ledger's trash before deleting its sheet row, so a failed ledger write no longer loses the row.
 - The web has a 垃圾桶 for the treasurer: entries deleted and claims withdrawn, on the web or in the app, can be restored for 30 days. A withdrawn claim returns with its sheet row and its receipts; the app's 垃圾桶 points to the web for those.
 - Claims have an 活動 field in the app, chosen from the app's activities or typed. Web claims carry the activity they were filed under; the 報銷 list shows it under the category, and searches and the claims CSV include it.
 - The web claim form lists the activities of the purchase date's month and the month before, grouped by month, and receipts are filed under that month's folder instead of the month the claim was sent.
