@@ -4,6 +4,8 @@ All notable user-facing changes are recorded here.
 
 ## Unreleased
 
+- Changing a claim's activity tells the applicant when some receipts could not move to the new folder.
+- Moving a paid claim to another status puts the sheet row back if the ledger refuses, so the two stay in step.
 - Saving a claim edit again after a lost reply no longer adds its receipts twice.
 - Claims keep their activity folder's id (new 活動資料夾 id column), so new receipts still find the folder after it is renamed in Drive.
 - Sending a claim again after a lost reply no longer files it twice: the form makes the claim's id when it opens.

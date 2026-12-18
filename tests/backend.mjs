@@ -285,6 +285,39 @@ test("an edit sent twice with the same id is saved once", async () => {
   assert.equal(writes.length, 2);
 });
 
+test("an edit reports receipts that could not follow a changed activity", async () => {
+  const { run } = await loadBackend({ month: folder("2026-11", "m", [folder("社課", "a1")]) });
+  run(`(() => {
+    const row = []; row[COL["id"]] = "c1"; row[COL["申請人 email"]] = "p@example.com"; row[COL["狀態"]] = STATUS_PENDING;
+    row[COL["消費日期"]] = "2026-11-01"; row[COL["金額"]] = 100; row[COL["附件"]] = "f1,f2";
+    dataRows = () => [row];
+    claimTab = () => ({ getRange: () => ({ setValues: () => {} }) });
+    appendLog = () => {};
+    console = { ...console, error: () => {} };
+    DriveApp.getFileById = (fileId) => ({ moveTo: () => { if (fileId === "f2") throw new Error("gone"); } });
+  })()`);
+  const result = run("editRequest")({ email: "p@example.com", role: "officer" }, claim({ id: "c1", activityId: "a1" }));
+  assert.equal(result.unmoved, 1);
+  assert.equal(result.activity, "社課");
+});
+
+test("a review the ledger refuses puts the sheet row back", async () => {
+  const { run } = await loadBackend();
+  const writes = run(`(() => {
+    const writes = [];
+    const row = []; row[COL["id"]] = "c1"; row[COL["狀態"]] = STATUS_PAID; row[COL["審核人"]] = "t@example.com";
+    row[COL["審核時間"]] = "2026-11-05T00:00:00Z"; row[COL["審核備註"]] = ""; row[COL["更新時間"]] = "2026-11-05T00:00:00Z";
+    dataRows = () => [row];
+    setSheetStatus = (index, status) => writes.push(["status", status]);
+    tab = () => ({ getRange: () => ({ setValues: (values) => writes.push(["restore", ...values[0]]) }) });
+    revokePayment = () => { throw appError("invalid", "這個日期會影響已鎖定月份的帳面"); };
+    appendLog = () => {};
+    return writes;
+  })()`);
+  assert.throws(() => run("reviewRequest")({ email: "t@example.com", role: "treasurer" }, { id: "c1", status: "已核准" }), /鎖定/);
+  assert.deepEqual(plain(writes), [["status", "已核准"], ["restore", "已付款", "t@example.com", "2026-11-05T00:00:00Z", "", "2026-11-05T00:00:00Z"]]);
+});
+
 test("a claim's receipts go to its activity folder by id, even after the folder is renamed", async () => {
   const renamed = folder("野餐（改名）", "a1");
   const { run } = await loadBackend({ month: folder("2026-11", "m", [renamed]) });

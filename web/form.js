@@ -478,7 +478,7 @@ async function saveEdit(fields) {
   showMessage("正在儲存，請不要關閉頁面。", false, true);
   try {
     const fresh = selectedFiles.filter((file) => file.existingIndex === undefined);
-    await callBackend("editRequest", {
+    const edited = await callBackend("editRequest", {
       id: editingClaim.id,
       editId: sendId,
       ...fields,
@@ -488,7 +488,7 @@ async function saveEdit(fields) {
       attachments: await Promise.all(fresh.map(prepareAttachment))
     });
     setFormMode(null);
-    await leaveEdit("已儲存修改。", true);
+    await leaveEdit(edited?.unmoved ? `已儲存修改；有 ${edited.unmoved} 張收據沒能移到新的活動資料夾，仍在原資料夾。` : "已儲存修改。", true);
   } catch (error) {
     reportError(error);
   } finally {

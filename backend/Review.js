@@ -49,9 +49,16 @@ function reviewRequest(user, payload) {
     if (!id || index < 0) throw missingClaim();
     const status = cellText(rows[index][COL["狀態"]]);
     if (status === target) throw appError("invalid", `這筆申請已經是「${status}」。`);
-    // Leaving 已付款 takes the payment out of the ledger as well.
-    revokePayment(id, target);
+    // Leaving 已付款 takes the payment out of the ledger as well. The sheet goes first and is put back
+    // if the ledger refuses (a locked month) or fails, so the two never disagree.
+    const before = rows[index].slice(COL["狀態"], COL["狀態"] + 5);
     setSheetStatus(index, target, user.email, note);
+    try {
+      revokePayment(id, target);
+    } catch (error) {
+      tab(CLAIM_SHEET).getRange(index + 2, COL["狀態"] + 1, 1, 5).setValues([before.map((cell) => safeCell(cellText(cell)))]);
+      throw error;
+    }
     forgetSummary();
     appendLog(user.email, `reviewRequest:${target}`, id);
     return { id, status: target };
@@ -155,14 +162,21 @@ function editRequest(user, payload) {
       });
       return result.done;
     }
-    // Receipts follow a changed activity into its folder; removed ones go to the Drive trash.
+    // Receipts follow a changed activity into its folder; removed ones go to the Drive trash. Receipts
+    // that could not move are counted, so the applicant is told they stayed in the old folder.
+    let unmoved = 0;
     if (plan.moving) plan.keep.forEach((fileId) => {
-      try { DriveApp.getFileById(fileId).moveTo(plan.activity.folder); } catch (error) { console.error(error); }
+      try {
+        DriveApp.getFileById(fileId).moveTo(plan.activity.folder);
+      } catch (error) {
+        console.error(error);
+        unmoved += 1;
+      }
     });
     plan.removed.forEach((fileId) => {
       try { DriveApp.getFileById(fileId).setTrashed(true); } catch (error) { console.error(error); }
     });
-    return result;
+    return unmoved ? { ...result, unmoved } : result;
   } catch (error) {
     created.forEach((file) => {
       try { file.setTrashed(true); } catch (cleanupError) { console.error(cleanupError); }
