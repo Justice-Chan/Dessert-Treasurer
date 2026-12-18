@@ -14,7 +14,7 @@ async function leaveEdit(message, saved) {
   showMessage("載入中…", false, true);
   try {
     // Saving may have sent it back to 待審核, so it is looked up whatever the list filter shows.
-    const claim = (await callBackend("listAllRequests", {})).find((item) => item.id === id);
+    const claim = await callBackend("getRequest", { id });
     if (!claim) return showOwnClaims(message);
     clearReceipts();
     openDetail(claim);

@@ -85,6 +85,7 @@ const actions = () => ({
   editRequest,
   getAttachment,
   listAllRequests,
+  getRequest,
   reviewRequest,
   getSummary,
   listActivities,
@@ -230,10 +231,20 @@ function checkIdTokenWithGoogle(idToken) {
   return { address: String(claims.email).trim().toLowerCase(), exp: Number(claims.exp) };
 }
 
-function permissionRows() {
+// 權限表 is read on every call, so its email, position and name are kept for a few minutes. Someone
+// just added is found by reading it again (authorize); a removal takes effect within the cache time.
+const PERMISSION_CACHE_KEY = "permissions";
+const PERMISSION_CACHE_SECONDS = 300;
+
+function permissionRows(fresh) {
+  const cache = CacheService.getScriptCache();
+  const cached = fresh ? null : cache.get(PERMISSION_CACHE_KEY);
+  if (cached) return JSON.parse(cached);
   const tab = spreadsheet().getSheetByName(PERMISSION_SHEET);
   if (!tab) throw new Error(`Missing sheet: ${PERMISSION_SHEET}`);
-  return tab.getDataRange().getValues().slice(1);
+  const rows = tab.getDataRange().getValues().slice(1).map((cells) => cells.slice(0, 3).map((cell) => String(cell ?? "")));
+  cache.put(PERMISSION_CACHE_KEY, JSON.stringify(rows), PERMISSION_CACHE_SECONDS);
+  return rows;
 }
 
 function positionOf(row) {
@@ -242,7 +253,10 @@ function positionOf(row) {
 
 function authorize(idToken) {
   const email = verifyIdToken(idToken);
-  const row = permissionRows().find((cells) => String(cells[0]).trim().toLowerCase() === email);
+  const find = (rows) => rows.find((cells) => String(cells[0]).trim().toLowerCase() === email);
+  let row = find(permissionRows());
+  // Not in the cached copy, or with no position there: read 權限表 again, in case it was just changed.
+  if (!row || !positionOf(row)) row = find(permissionRows(true));
   // A listed email with any position may sign in; only 總務 may review.
   const position = row ? positionOf(row) : "";
   if (!position) throw appError("unauthorized", "無權限，請聯絡總務。");

@@ -4,6 +4,10 @@ All notable user-facing changes are recorded here.
 
 ## Unreleased
 
+- Sending a claim again after a lost reply no longer files it twice: the form makes the claim's id when it opens.
+- 權限表 is kept for five minutes instead of read on every call; someone just added can still sign in at once.
+- Creating a new activity folder lists the semester's other months outside the lock, so claims sent at the same time wait less.
+- After editing their own claim, the treasurer's detail page fetches that one claim instead of the whole list.
 - A claim paid in the app shows 已付款 to its applicant after the next sync; a payment taken back in the app sets the claim's status back on the web.
 - Withdrawing a claim saves it to the ledger's trash before deleting its sheet row, so a failed ledger write no longer loses the row.
 - The web has a 垃圾桶 for the treasurer: entries deleted and claims withdrawn, on the web or in the app, can be restored for 30 days. A withdrawn claim returns with its sheet row and its receipts; the app's 垃圾桶 points to the web for those.

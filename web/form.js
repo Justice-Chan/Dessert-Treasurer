@@ -150,7 +150,11 @@ function setFormMode(claim) {
   $("#claimAmount").disabled = fixedAmount;
 }
 
+// A new claim's id, made when the form opens, so sending it again after a lost reply finds the same claim.
+let newClaimId = "";
+
 function openClaimForm() {
+  newClaimId = crypto.randomUUID();
   $("#claimForm").reset();
   selectedFiles = [];
   setFormMode(null);
@@ -446,6 +450,7 @@ async function submitClaim(event) {
   showMessage("正在上傳，請不要關閉頁面。", false, true);
   try {
     await callBackend("submitRequest", {
+      id: newClaimId,
       date: $("#claimDate").value,
       amount,
       parent,

@@ -203,7 +203,7 @@ test("paying a claim asks for a date and an account", async ({ page }) => {
 });
 
 test("the treasurer edits their own claim from its detail page and returns there", async ({ page }) => {
-  await openDashboard(page, treasurer, "review");
+  const backend = await openDashboard(page, treasurer, "review");
   await expect(page.locator("#reviewList")).toContainText("本人");
   await page.locator("#reviewList button", { hasText: "本人" }).click();
   await expect(page.locator("#detailEdit")).toBeVisible();
@@ -212,6 +212,17 @@ test("the treasurer edits their own claim from its detail page and returns there
   await expect(page.locator("#claimAmount")).toHaveValue("120");
   await page.locator("#claimCancel").click();
   await expect(page.locator("#detail")).toBeVisible();
+  // Saving returns to the detail page, which looks up that one claim again.
+  backend.handle = ((handle) => (action, payload) => {
+    if (action === "editRequest") return backend.claims.find((item) => item.id === payload.id);
+    if (action === "getRequest") return backend.claims.find((item) => item.id === payload.id);
+    return handle(action, payload);
+  })(backend.handle);
+  await page.locator("#detailEdit button").click();
+  await page.locator("#claimSubmit").click();
+  await expect(page.locator("#message")).toHaveText("已儲存修改。");
+  await expect(page.locator("#detail")).toBeVisible();
+  expect(backend.calls.find(([action]) => action === "getRequest")[1]).toEqual({ id: "c2" });
   // Someone else's claim has no edit button.
   await page.locator("#detailBack").click();
   await page.locator("#reviewList button", { hasNotText: "本人" }).first().click();
@@ -252,7 +263,7 @@ test("the activity menu covers the purchase month and the month before, and foll
   await page.locator("#claimActivity").selectOption("期初大會");
   await page.locator("#claimAmount").fill("90");
   await page.locator("#claimSubmit").click();
-  await expect.poll(() => backend.calls.find(([action]) => action === "submitRequest")?.[1]).toMatchObject({ date: `${previousMonth}-15`, activityId: "a3" });
+  await expect.poll(() => backend.calls.find(([action]) => action === "submitRequest")?.[1]).toMatchObject({ date: `${previousMonth}-15`, activityId: "a3", id: expect.stringMatching(/^[0-9a-f-]{36}$/) });
 });
 
 test("the treasurer's 垃圾桶 lists what was deleted and restores it", async ({ page }) => {

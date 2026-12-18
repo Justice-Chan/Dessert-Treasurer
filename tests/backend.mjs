@@ -247,6 +247,66 @@ test("a withdrawal keeps its sheet row when the ledger cannot take the claim", a
   assert.deepEqual(plain(calls), ["ledger", "ledger", "deleteRow 2", "log"]);
 });
 
+test("a claim sent twice with the same id is saved once", async () => {
+  const { run } = await loadBackend({ month: folder("2026-11", "m", [folder("社課", "a1")]) });
+  const rows = run(`(() => {
+    const rows = [];
+    dataRows = () => rows;
+    tab = () => ({ appendRow: (row) => rows.push(row) });
+    appendLog = () => {};
+    return rows;
+  })()`);
+  const officer = { email: "p@example.com", name: "幹部", role: "officer" };
+  const payload = claim({ id: id(1), activityId: "a1" });
+  assert.equal(run("submitRequest")(officer, payload).id, id(1));
+  assert.equal(run("submitRequest")(officer, payload).id, id(1));
+  assert.equal(rows.length, 1);
+  assert.throws(() => run("submitRequest")({ ...officer, email: "q@example.com" }, payload), /重複/);
+});
+
+test("a new activity's folder is made under the lock, and the semester's other months are listed outside it", async () => {
+  const before = folder("2026-10", "m10", [folder("野餐（第一堂）")]);
+  const month = folder("2026-11", "m11");
+  const { run } = await loadBackend({ month, others: [before] });
+  run("withLock = ((take) => (task) => { globalThis.locked = true; try { return take(task); } finally { globalThis.locked = false; } })(withLock)");
+  const seen = [];
+  for (const item of [before, month]) {
+    const list = item.getFolders;
+    item.getFolders = () => { seen.push(`${item.getName()} ${run("Boolean(globalThis.locked)")}`); return list(); };
+  }
+  assert.equal(run("resolveActivity")({ activityName: "野餐" }, "2026-11").label, "野餐（第二堂）");
+  assert.deepEqual(seen, ["2026-10 false", "2026-11 true"]);
+});
+
+test("權限表 is kept for a few minutes and read again for someone not in it", async () => {
+  const { run } = await loadBackend();
+  const sheet = run(`(() => {
+    const sheet = { reads: 0, rows: [["email", "職位", "姓名"], ["a@example.com", "總務", "甲", "備註"]] };
+    verifyIdToken = (token) => token;
+    spreadsheet = () => ({ getSheetByName: () => ({ getDataRange: () => ({ getValues: () => { sheet.reads += 1; return sheet.rows; } }) }) });
+    return sheet;
+  })()`);
+  assert.equal(run("authorize")("a@example.com").role, "treasurer");
+  run("authorize")("a@example.com");
+  assert.equal(sheet.reads, 1);
+  sheet.rows.push(["b@example.com", "活動", "乙"]);
+  assert.equal(run("authorize")("b@example.com").role, "officer");
+  assert.equal(sheet.reads, 2);
+  assert.throws(() => run("authorize")("c@example.com"), /無權限/);
+});
+
+test("the treasurer's detail page gets one claim, or null once it is gone", async () => {
+  const { run } = await loadBackend();
+  run(`dataRows = () => [(() => { const row = []; row[COL["id"]] = "c1"; row[COL["申請人 email"]] = "p@example.com"; row[COL["狀態"]] = STATUS_PENDING; return row; })()];
+    permissionRows = () => [["p@example.com", "活動", "乙"]];`);
+  const treasurer = { email: "t@example.com", role: "treasurer" };
+  const found = plain(run("getRequest")(treasurer, { id: "c1" }));
+  assert.equal(found.applicantPosition, "活動");
+  assert.equal(found.status, "待審核");
+  assert.equal(run("getRequest")(treasurer, { id: "c9" }), null);
+  assert.throws(() => run("getRequest")({ email: "p@example.com", role: "officer" }, { id: "c1" }), /總務/);
+});
+
 test("the web's ledger page gets the books with their monthly figures", async () => {
   const { call, run } = await loadLedgerBackend();
   run("writeLedger")(emptyLedger(), 3);

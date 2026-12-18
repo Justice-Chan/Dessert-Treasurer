@@ -2,25 +2,39 @@
 
 // ---- Treasurer review ----
 
+// A claim as the treasurer's review list shows it.
+function reviewedClaim(row, positions) {
+  return {
+    ...claimFromRow(row),
+    applicantEmail: cellText(row[COL["申請人 email"]]),
+    applicantName: cellText(row[COL["申請人姓名"]]),
+    // People removed from 權限表 keep their claims, filed under 已離任.
+    applicantPosition: positions.get(cellText(row[COL["申請人 email"]]).toLowerCase()) || "已離任",
+    reviewer: cellText(row[COL["審核人"]]),
+    reviewedAt: cellText(row[COL["審核時間"]])
+  };
+}
+
+function positionsByEmail() {
+  return new Map(permissionRows().map((cells) => [String(cells[0]).trim().toLowerCase(), positionOf(cells)]));
+}
+
 function listAllRequests(user, payload) {
   requireTreasurer(user);
   const status = typeof payload.status === "string" ? payload.status : "";
-  const positions = new Map(permissionRows().map((cells) => [String(cells[0]).trim().toLowerCase(), positionOf(cells)]));
+  const positions = positionsByEmail();
   return dataRows(CLAIM_SHEET, CLAIM_HEADER.length)
     .filter((row) => !status || cellText(row[COL["狀態"]]) === status)
-    .map((row) => {
-      const claim = claimFromRow(row);
-      return {
-        ...claim,
-        applicantEmail: cellText(row[COL["申請人 email"]]),
-        applicantName: cellText(row[COL["申請人姓名"]]),
-        // People removed from 權限表 keep their claims, filed under 已離任.
-        applicantPosition: positions.get(cellText(row[COL["申請人 email"]]).toLowerCase()) || "已離任",
-        reviewer: cellText(row[COL["審核人"]]),
-        reviewedAt: cellText(row[COL["審核時間"]])
-      };
-    })
+    .map((row) => reviewedClaim(row, positions))
     .sort(newestFirst);
+}
+
+// One claim for the treasurer's detail page, or null once it is gone.
+function getRequest(user, payload) {
+  requireTreasurer(user);
+  const id = typeof payload.id === "string" ? payload.id.trim() : "";
+  const row = id && dataRows(CLAIM_SHEET, CLAIM_HEADER.length).find((cells) => cellText(cells[COL["id"]]) === id);
+  return row ? reviewedClaim(row, positionsByEmail()) : null;
 }
 
 function reviewRequest(user, payload) {
@@ -90,9 +104,10 @@ function editRequest(user, payload) {
     if (keep.length + added.length > LIMITS.files) throw appError("invalid", `一次最多上傳 ${LIMITS.files} 個附件。`);
     const moving = Boolean(payload.activityId || payload.activityName);
     const date = validateClaim({ ...payload, amount: 1 }).date;
-    const activity = moving ? resolveActivity(payload, date.slice(0, 7)) : { folder: claimFolder(row, current), label: cellText(row[COL["活動／社課"]]) };
-    return { keep, removed: current.filter((fileId) => !keep.includes(fileId)), activity, moving };
+    const activity = moving ? null : { folder: claimFolder(row, current), label: cellText(row[COL["活動／社課"]]) };
+    return { keep, removed: current.filter((fileId) => !keep.includes(fileId)), activity, moving, date };
   });
+  if (plan.moving) plan.activity = resolveActivity(payload, plan.date.slice(0, 7));
 
   const created = [];
   try {

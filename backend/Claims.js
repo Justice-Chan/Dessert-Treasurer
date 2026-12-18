@@ -167,43 +167,61 @@ function recentActivityLabels() {
 }
 
 // Picks an existing activity folder of the month or the month before by id, or creates one in the
-// month for a typed name, as its next session in the semester. Call inside withLock.
+// month for a typed name, as its next session in the semester. Takes the lock itself, only to create:
+// listing the semester's other months is slow, so it happens outside, and only the month the new
+// folder goes in is listed again under the lock. Call outside withLock.
 function resolveActivity(payload, monthName = currentMonth()) {
-  const month = monthFolder(monthName);
-  const existing = activityFolders(month);
   const id = typeof payload.activityId === "string" ? payload.activityId.trim() : "";
   if (id) {
-    const match = [...existing, ...activityFolders(findMonthFolder(monthBefore(monthName)))].find((item) => item.id === id);
+    const match = [monthName, monthBefore(monthName)]
+      .flatMap((name) => activityFolders(findMonthFolder(name)))
+      .find((item) => item.id === id);
     if (!match) throw appError("invalid", "這個活動資料夾已不存在，請重新選擇。");
     return { folder: match.folder, label: match.label };
   }
   const typed = requiredText(payload.activityName, LIMITS.shortText, "活動／社課", true);
   const name = typed.replace(SESSION_SUFFIX, "").trim();
   if (!name || /[\/\\]/.test(name)) throw appError("invalid", "活動名稱不能是空白，也不能包含斜線。");
-  const earlier = semesterMonths(monthName)
-    .flatMap((other) => (other === monthName ? existing : activityFolders(findMonthFolder(other))))
-    .filter((item) => item.name === name);
-  const label = sessionLabel(name, Math.max(earlier.length, ...earlier.map((item) => item.session)) + 1);
-  const folder = month.createFolder(label);
-  CacheService.getScriptCache().remove(activityCacheKey(monthName));
-  return { folder, label };
+  const sameName = (item) => item.name === name;
+  const otherMonths = semesterMonths(monthName)
+    .filter((other) => other !== monthName)
+    .flatMap((other) => activityFolders(findMonthFolder(other)).filter(sameName));
+  return withLock(() => {
+    const month = monthFolder(monthName);
+    const earlier = [...otherMonths, ...activityFolders(month).filter(sameName)];
+    const label = sessionLabel(name, Math.max(earlier.length, ...earlier.map((item) => item.session)) + 1);
+    const folder = month.createFolder(label);
+    CacheService.getScriptCache().remove(activityCacheKey(monthName));
+    return { folder, label };
+  });
 }
 
 function submitRequest(user, payload) {
   const claim = validateClaim(payload);
   const files = decodeAttachments(payload.attachments);
-  const id = Utilities.getUuid();
+  // The form sends its own id, so a retry after a lost reply finds the claim instead of sending it twice.
+  const id = typeof payload.id === "string" && CLAIM_ID_PATTERN.test(payload.id) ? payload.id.toLowerCase() : Utilities.getUuid();
+  const sent = () => {
+    const row = dataRows(CLAIM_SHEET, CLAIM_HEADER.length).find((cells) => cellText(cells[COL["id"]]) === id);
+    if (row && !ownsRow(user, row)) throw appError("invalid", "申請編號重複，請重新整理頁面後再送出。");
+    return Boolean(row);
+  };
+  if (sent()) return { id };
   const now = new Date().toISOString();
   const owner = (user.name || user.email.split("@")[0]).replace(/[^\p{L}\p{N}_-]/gu, "") || "applicant";
-  const activity = withLock(() => resolveActivity(payload, claim.date.slice(0, 7)));
+  const activity = resolveActivity(payload, claim.date.slice(0, 7));
   const folder = activity.folder;
   const created = [];
+  const discard = () => created.forEach((file) => {
+    try { file.setTrashed(true); } catch (cleanupError) { console.error(cleanupError); }
+  });
   try {
     files.forEach((file, index) => {
       const name = `${claim.date}_${owner}_${id}_${index + 1}.${file.extension}`;
       created.push(folder.createFile(Utilities.newBlob(file.bytes, file.mimeType, name)));
     });
-    withLock(() => {
+    const duplicate = withLock(() => {
+      if (sent()) return true;
       const row = [];
       row[COL["id"]] = id;
       row[COL["建立時間"]] = now;
@@ -225,11 +243,11 @@ function submitRequest(user, payload) {
       tab(CLAIM_SHEET, CLAIM_HEADER, true).appendRow(row.map(safeCell));
       appendLog(user.email, "submitRequest", id);
       forgetSummary();
+      return false;
     });
+    if (duplicate) discard();
   } catch (error) {
-    created.forEach((file) => {
-      try { file.setTrashed(true); } catch (cleanupError) { console.error(cleanupError); }
-    });
+    discard();
     throw error;
   }
   return { id };
