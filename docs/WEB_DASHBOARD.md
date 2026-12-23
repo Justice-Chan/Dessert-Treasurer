@@ -71,7 +71,7 @@ Secrets never enter the repo: `.clasp.json`, `.clasprc.json` and `client_secret*
 | Activity folders, receipts optional, sign-in kept per tab | Live, tested with real claims and officers |
 | Claim editing: any field, activity and receipts | Live; amount and folder moves tested |
 | 4 Handover guide, monthly backup | Done; officers check the site and message each other |
-| Daily claim email to the treasurer | Built; not yet scheduled on the live backend |
+| Daily claim email to the treasurer | Live, scheduled at 21:00 |
 | 5 Shared cloud ledger: web 記帳 page and payments on the web | Live, synced with the app |
 | Monthly PDF report and ledger backups | Live |
 
