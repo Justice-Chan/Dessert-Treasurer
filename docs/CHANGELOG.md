@@ -4,6 +4,7 @@ All notable user-facing changes are recorded here.
 
 ## Unreleased
 
+- The treasurer gets one email a day at 21:00 listing claims waiting for review that were sent or edited since the last one, and none on a day without new claims. Run `setupDailyNotice` once after deploying.
 - Changing a claim's activity tells the applicant when some receipts could not move to the new folder.
 - Moving a paid claim to another status puts the sheet row back if the ledger refuses, so the two stay in step.
 - Saving a claim edit again after a lost reply no longer adds its receipts twice.

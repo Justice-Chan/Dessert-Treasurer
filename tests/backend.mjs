@@ -386,6 +386,55 @@ test("the treasurer's detail page gets one claim, or null once it is gone", asyn
   assert.throws(() => run("getRequest")({ email: "p@example.com", role: "officer" }, { id: "c1" }), /總務/);
 });
 
+test("the daily email lists claims waiting for review since the last one, and nothing on a quiet day", async () => {
+  const { run } = await loadBackend();
+  const state = run(`(() => {
+    const state = { props: {}, sent: [], people: [["t@example.com", "總務", "總務"], ["p@example.com", "活動", "乙"]] };
+    PropertiesService = { getScriptProperties: () => ({ getProperty: (name) => state.props[name] || null, setProperty: (name, value) => { state.props[name] = value; } }) };
+    MailApp = { sendEmail: (mail) => state.sent.push(mail) };
+    permissionRows = () => state.people;
+    const row = (email, name, status, updated, amount) => {
+      const cells = [];
+      cells[COL["申請人 email"]] = email; cells[COL["申請人姓名"]] = name; cells[COL["狀態"]] = status;
+      cells[COL["更新時間"]] = updated; cells[COL["消費日期"]] = "2026-12-20"; cells[COL["金額"]] = amount; cells[COL["活動／社課"]] = "社課";
+      return cells;
+    };
+    state.rows = [
+      row("p@example.com", "乙", STATUS_PENDING, "2026-12-22T05:00:00.000Z", 320),
+      row("t@example.com", "總務", STATUS_PENDING, "2026-12-22T06:00:00.000Z", 50),
+      row("p@example.com", "乙", STATUS_PENDING, "2026-12-20T05:00:00.000Z", 80),
+      row("p@example.com", "乙", STATUS_APPROVED, "2026-12-22T07:00:00.000Z", 90)
+    ];
+    dataRows = () => state.rows;
+    return state;
+  })()`);
+  // The first run only starts the count.
+  run("dailyNotice")();
+  assert.equal(state.sent.length, 0);
+  assert.ok(state.props.NOTICE_SENT_AT);
+
+  state.props.NOTICE_SENT_AT = "2026-12-21T13:00:00.000Z";
+  run("dailyNotice")();
+  assert.equal(state.sent.length, 1);
+  const mail = plain(state.sent[0]);
+  assert.equal(mail.to, "t@example.com");
+  assert.equal(mail.subject, "甜點社報帳：1 筆待審核");
+  assert.match(mail.body, /・2026-12-20　乙　社課　320 元/);
+  assert.doesNotMatch(mail.body, /50 元|80 元|90 元/);
+  assert.match(mail.body, /目前待審核共 3 筆/);
+
+  // Nothing new since: no email.
+  run("dailyNotice")();
+  assert.equal(state.sent.length, 1);
+
+  // Nobody holds 總務: nothing is sent and the count does not move.
+  state.props.NOTICE_SENT_AT = "2026-12-21T13:00:00.000Z";
+  state.people = [["p@example.com", "活動", "乙"]];
+  run("dailyNotice")();
+  assert.equal(state.sent.length, 1);
+  assert.equal(state.props.NOTICE_SENT_AT, "2026-12-21T13:00:00.000Z");
+});
+
 test("the web's ledger page gets the books with their monthly figures", async () => {
   const { call, run } = await loadLedgerBackend();
   run("writeLedger")(emptyLedger(), 3);

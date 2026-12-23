@@ -7,7 +7,8 @@
 //   SYNC_SECRET      Long random string the desktop app sends with syncLedger
 //   LEDGER_FOLDER_ID Optional folder for the shared ledger and the monthly reports (else DRIVE_FOLDER_ID)
 // LEDGER_FILE_ID is written by the script when the app first uploads the shared ledger (Ledger.js), and
-// BACKUP_FOLDER_ID when the monthly backup first finds or makes its folder (Backup.js).
+// BACKUP_FOLDER_ID when the monthly backup first finds or makes its folder (Backup.js), and
+// NOTICE_SENT_AT each time the daily claim email runs (Notice.js).
 //
 // 權限表 is maintained by hand: email, position (職位), name and a free-text note the script never reads.
 // Position 總務 gets the treasurer's rights; any other position is an officer. The other tabs are created
@@ -170,6 +171,10 @@ function checkSetup() {
     "每月備份資料夾": () => backupFolder().getName(),
     "每月月結報表已排程": () => {
       if (!ScriptApp.getProjectTriggers().some((trigger) => trigger.getHandlerFunction() === "monthlyReport")) throw new Error("請執行 setupMonthlyReport");
+      return "OK";
+    },
+    "每日報帳通知已排程": () => {
+      if (!ScriptApp.getProjectTriggers().some((trigger) => trigger.getHandlerFunction() === "dailyNotice")) throw new Error("請執行 setupDailyNotice");
       return "OK";
     },
     "雲端帳本已建立": () => {

@@ -15,7 +15,7 @@ Live site: <https://justice-chan.github.io/Dessert-Treasurer/>
 
 The dashboard posts `{action, idToken, payload}` to the backend. The backend verifies the Google ID token (cached by its hash until it expires) and checks the position in 權限表 on every call, from a copy kept five minutes (someone not in it is looked up again, so additions apply at once; removals and position changes within five minutes); the page hides controls only for convenience. The desktop app calls `syncLedger` with `SYNC_SECRET` instead.
 
-Script Properties on the Apps Script project: `OAUTH_CLIENT_ID`, `SHEET_ID`, `DRIVE_FOLDER_ID` (the parent folder: receipts go into `YYYY-MM/activity（第N堂）` by purchase month, sessions counted per semester), `SYNC_SECRET` (at least 32 random characters). `LEDGER_FOLDER_ID` (optional) is the folder for the shared ledger, the monthly reports and `備份`; without it they go in `DRIVE_FOLDER_ID`. `LEDGER_FILE_ID` is written by the script when the app first uploads its books, and `BACKUP_FOLDER_ID` when the monthly backup first finds or makes `備份` (or when `checkSetup` runs), so that folder can be renamed or moved afterwards. Run `checkSetup` in the Apps Script editor to diagnose a wrong value or a missing backup schedule.
+Script Properties on the Apps Script project: `OAUTH_CLIENT_ID`, `SHEET_ID`, `DRIVE_FOLDER_ID` (the parent folder: receipts go into `YYYY-MM/activity（第N堂）` by purchase month, sessions counted per semester), `SYNC_SECRET` (at least 32 random characters). `LEDGER_FOLDER_ID` (optional) is the folder for the shared ledger, the monthly reports and `備份`; without it they go in `DRIVE_FOLDER_ID`. `LEDGER_FILE_ID` is written by the script when the app first uploads its books, and `BACKUP_FOLDER_ID` when the monthly backup first finds or makes `備份` (or when `checkSetup` runs), so that folder can be renamed or moved afterwards. `NOTICE_SENT_AT` is when the daily claim email last ran. Run `checkSetup` in the Apps Script editor to diagnose a wrong value or a missing backup schedule.
 
 ## Run and deploy
 
@@ -33,7 +33,7 @@ Deploy the backend (needs `backend/.clasp.json`, copied from `.clasp.json.exampl
 cd backend && clasp push --force && clasp create-deployment -i <deployment id from web/config.js> -d "<what changed>"
 ```
 
-Reusing the deployment id keeps the URL in `web/config.js` valid. Pushing to `main` deploys the dashboard. When a change adds an OAuth scope to `appsscript.json`, run any function in the editor once to grant it, or the web app fails until then. On a new deployment, run `setupMonthlyBackup` and `setupMonthlyReport` once each to schedule the backup and the report.
+Reusing the deployment id keeps the URL in `web/config.js` valid. Pushing to `main` deploys the dashboard. When a change adds an OAuth scope to `appsscript.json`, run any function in the editor once to grant it, or the web app fails until then. On a new deployment, run `setupMonthlyBackup`, `setupMonthlyReport` and `setupDailyNotice` once each to schedule the backup, the report and the daily claim email.
 
 Secrets never enter the repo: `.clasp.json`, `.clasprc.json` and `client_secret*.json` are git-ignored. `web/config.js` holds only the public OAuth client id and backend URL.
 
@@ -55,6 +55,7 @@ Secrets never enter the repo: `.clasp.json`, `.clasprc.json` and `client_secret*
 - The app syncs when it opens, after each change, when its window regains focus and on demand. Changes made offline stay marked and upload on the next sync. The overview shows when the ledger last changed and, for the treasurer, how many claims await review.
 - Merging the Sheet: the web decides 待審核, 已核准 and 退回; a claim becomes paid only with a payment, which has a date and an account. A paid claim ignores later web status changes, and one marked 已付款 on the Sheet without a payment is flagged for one. Claim ids must be UUIDs, and the app runs under a content security policy. A claim in the ledger's trash is not taken again. An unpaid claim deleted straight from the Sheet goes to the trash; a paid one stays. The secret is stored in the app's data file and stripped from backups.
 - The treasurer has no My claims page: their own claims show as 本人 in the review list, with a 修改 button on the detail page.
+- At 21:00 each day, `dailyNotice` emails everyone holding 總務 in 權限表 the claims waiting for review that were sent or edited since its last run, with the number waiting in all; a day with none sends nothing, and a treasurer's own claims are left out. One email a day at most, so a burst of claims after an activity is one message.
 - At noon on the 1st, `monthlyReport` saves the month just ended as 甜點社N月月結報表.pdf in the ledger folder, with the same figures and tables as the app's 月結報表. Running it again replaces that month's report.
 - The web's 記帳 page shows a month's entries and the figures the backend works out for it (month-end balance per account, income, expense, and the date up to which the books are locked), so the page applies no accounting rules of its own. Its search covers every month and matches a claim payment by its claim's activity too. It adds, edits or deletes entries; deleted ones go to the app's trash. Locking months and reconciling stay in the app.
 
@@ -69,7 +70,8 @@ Secrets never enter the repo: `.clasp.json`, `.clasprc.json` and `client_secret*
 | 3 App sync | Live, synced against the real Sheet |
 | Activity folders, receipts optional, sign-in kept per tab | Live, tested with real claims and officers |
 | Claim editing: any field, activity and receipts | Live; amount and folder moves tested |
-| 4 Handover guide, monthly backup | Done; email notifications dropped, officers check the site and message each other |
+| 4 Handover guide, monthly backup | Done; officers check the site and message each other |
+| Daily claim email to the treasurer | Built; not yet scheduled on the live backend |
 | 5 Shared cloud ledger: web 記帳 page and payments on the web | Live, synced with the app |
 | Monthly PDF report and ledger backups | Live |
 
