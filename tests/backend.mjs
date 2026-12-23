@@ -393,6 +393,7 @@ test("the daily email lists claims waiting for review since the last one, and no
     PropertiesService = { getScriptProperties: () => ({ getProperty: (name) => state.props[name] || null, setProperty: (name, value) => { state.props[name] = value; } }) };
     MailApp = { sendEmail: (mail) => state.sent.push(mail) };
     permissionRows = () => state.people;
+    followActivityNames = () => 0;
     const row = (email, name, status, updated, amount) => {
       const cells = [];
       cells[COL["申請人 email"]] = email; cells[COL["申請人姓名"]] = name; cells[COL["狀態"]] = status;
@@ -433,6 +434,77 @@ test("the daily email lists claims waiting for review since the last one, and no
   run("dailyNotice")();
   assert.equal(state.sent.length, 1);
   assert.equal(state.props.NOTICE_SENT_AT, "2026-12-21T13:00:00.000Z");
+});
+
+test("claims follow their activity folder's new name, and older claims get the folder id", async () => {
+  const renamed = folder("野餐（第二堂）", "a1");
+  const baking = folder("烘焙課", "a2");
+  const { run } = await loadBackend({ month: folder("2026-11", "m", [renamed, baking]) });
+  const writes = run(`((folders) => {
+    const writes = [];
+    const root = DriveApp.getFolderById("root");
+    DriveApp.getFolderById = (id) => {
+      if (id === "root") return root;
+      if (folders[id]) return folders[id];
+      throw new Error("gone");
+    };
+    console = { ...console, error: () => {} };
+    const row = (id, label, folderId) => {
+      const cells = [];
+      cells[COL["id"]] = id; cells[COL["活動／社課"]] = label; cells[COL["活動資料夾 id"]] = folderId; cells[COL["消費日期"]] = "2026-11-03";
+      return cells;
+    };
+    const rows = [row("c1", "野餐（第一堂）", "a1"), row("c2", "烘焙課", ""), row("c3", "舊活動", "lost"), row("c4", "烘焙課", "a2")];
+    dataRows = () => rows;
+    claimTab = () => ({ getRange: (line, column) => ({ setValue: (value) => writes.push([line, column, value]) }) });
+    appendLog = () => {};
+    return writes;
+  })`)({ a1: renamed, a2: baking });
+  assert.equal(run("followActivityNames")(), 2);
+  const COL = run("COL");
+  const label = COL["活動／社課"] + 1;
+  const folderColumn = COL["活動資料夾 id"] + 1;
+  assert.deepEqual(plain(writes), [[2, label, "野餐（第二堂）"], [2, folderColumn, "a1"], [3, label, "烘焙課"], [3, folderColumn, "a2"]]);
+});
+
+test("the Drive inventory lists who owns what, and marks items the books point to", async () => {
+  const { run } = await loadBackend();
+  const lines = run(`(() => {
+    const item = (name, id, owner, folders = [], files = []) => ({
+      getName: () => name, getId: () => id, isTrashed: () => false,
+      getOwner: () => ({ getEmail: () => owner }),
+      getFolders: () => { let i = 0; return { hasNext: () => i < folders.length, next: () => folders[i++] }; },
+      getFiles: () => { let i = 0; return { hasNext: () => i < files.length, next: () => files[i++] }; }
+    });
+    const mine = "me@example.com";
+    const receipt = item("r1.jpg", "r1", mine);
+    const handmade = item("手動.jpg", "h1", "old@example.com");
+    const loose = item("筆記.txt", "n1", "old@example.com");
+    const activity = item("社課（第一堂）", "a1", mine, [], [receipt, handmade]);
+    const month = item("2026-11", "m1", mine, [activity], [loose]);
+    const root = item("收據", "root", "old@example.com", [month]);
+    const ledger = item("甜點社帳本.json", "ledger", mine);
+    const props = { DRIVE_FOLDER_ID: "root", LEDGER_FILE_ID: "ledger", SHEET_ID: "sheet" };
+    PropertiesService = { getScriptProperties: () => ({ getProperty: (name) => props[name] || null }) };
+    DriveApp = {
+      getRootFolder: () => item("我的雲端硬碟", "my", mine),
+      getFolderById: (id) => ({ root })[id],
+      getFileById: (id) => ({ ledger, sheet: item("Access Sheet", "sheet", mine) })[id]
+    };
+    const row = []; row[COL["附件"]] = "r1,h1,x9"; row[COL["活動資料夾 id"]] = "a1";
+    dataRows = () => [row];
+    readLedger = () => null;
+    console = { ...console, log: () => {} };
+    return driveInventory();
+  })()`);
+  const text = plain(lines).join("\n");
+  assert.match(text, /執行帳號：me@example.com/);
+  assert.match(text, /執行帳號：資料夾 2 個、檔案 1 個/);
+  assert.match(text, /old@example.com：資料夾 1 個、檔案 2 個/);
+  assert.match(text, /★ 收據\/2026-11\/社課（第一堂）\/手動.jpg（old@example.com）/);
+  assert.match(text, /・ 收據\/2026-11\/筆記.txt/);
+  assert.match(text, /不在上述資料夾裡、但被引用的項目：1 個/);
+  assert.match(text, /雲端帳本：甜點社帳本.json，擁有者 me@example.com/);
 });
 
 test("the web's ledger page gets the books with their monthly figures", async () => {

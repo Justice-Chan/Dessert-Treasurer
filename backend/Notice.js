@@ -7,6 +7,12 @@ const NOTICE_PROPERTY = "NOTICE_SENT_AT";
 const SITE_URL = "https://justice-chan.github.io/Dessert-Treasurer/";
 
 function dailyNotice() {
+  // Folder renames first, so the email shows the current names; a failure there does not stop it.
+  try {
+    followActivityNames();
+  } catch (error) {
+    console.error(error);
+  }
   const props = PropertiesService.getScriptProperties();
   const since = props.getProperty(NOTICE_PROPERTY);
   // Taken before reading, so a claim written while this runs is listed next time.

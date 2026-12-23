@@ -161,6 +161,63 @@ function listActivities(user, payload) {
   return [...monthActivities(month), ...monthActivities(monthBefore(month))];
 }
 
+// Claims follow their activity folder's name: a folder renamed in Drive renames the activity on its
+// claims, and the ledger takes the new name at its next merge. Claims sent before the folder id was
+// kept get it here, from the folder of the same name in their purchase month or the month before, so
+// a later rename reaches them too. Runs before the daily email, or by hand. Returns the rows changed.
+function followActivityNames() {
+  const rows = dataRows(CLAIM_SHEET, CLAIM_HEADER.length);
+  const labels = new Map();
+  const currentLabel = (folderId) => {
+    if (!labels.has(folderId)) {
+      let label = null;
+      try {
+        const folder = DriveApp.getFolderById(folderId);
+        if (!folder.isTrashed()) label = parseActivityFolder(folder).label;
+      } catch (error) {
+        console.error(error);
+      }
+      labels.set(folderId, label);
+    }
+    return labels.get(folderId);
+  };
+  // Worked out outside the lock, since Drive is slow; applied only to rows still as they were seen.
+  const changes = new Map();
+  rows.forEach((row) => {
+    const label = cellText(row[COL["活動／社課"]]);
+    const kept = cellText(row[COL["活動資料夾 id"]]);
+    let folderId = kept;
+    if (!folderId) {
+      const month = cellText(row[COL["消費日期"]]).slice(0, 7);
+      if (!label || !/^\d{4}-\d{2}$/.test(month)) return;
+      const match = [month, monthBefore(month)].flatMap((name) => monthActivities(name)).find((item) => item.label === label);
+      if (!match) return;
+      folderId = match.id;
+    }
+    const current = currentLabel(folderId);
+    if (current && (current !== label || folderId !== kept)) {
+      changes.set(cellText(row[COL["id"]]), { label, kept, next: { label: current, folderId } });
+    }
+  });
+  if (!changes.size) return 0;
+  return withLock(() => {
+    const sheet = claimTab();
+    let changed = 0;
+    dataRows(CLAIM_SHEET, CLAIM_HEADER.length).forEach((row, index) => {
+      const change = changes.get(cellText(row[COL["id"]]));
+      if (!change || cellText(row[COL["活動／社課"]]) !== change.label || cellText(row[COL["活動資料夾 id"]]) !== change.kept) return;
+      sheet.getRange(index + 2, COL["活動／社課"] + 1).setValue(safeCell(change.next.label));
+      sheet.getRange(index + 2, COL["活動資料夾 id"] + 1).setValue(change.next.folderId);
+      changed += 1;
+    });
+    if (changed) {
+      appendLog("系統", `followActivityNames:${changed}`, "");
+      forgetSummary();
+    }
+    return changed;
+  });
+}
+
 // For the desktop app's claim form: this month's and last month's activity names, newest month first.
 function recentActivityLabels() {
   return [...new Set(listActivities(null, {}).map((activity) => activity.label))];
