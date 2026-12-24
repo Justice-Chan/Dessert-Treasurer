@@ -122,6 +122,15 @@ test("an unknown action is refused before any sign-in check", async () => {
   assert.equal(reply.error.code, "bad_request");
 });
 
+test("each request logs its action, time and outcome", async () => {
+  const { run } = await loadBackend();
+  const logged = run(`(() => { const logged = []; console = { ...console, log: (line) => logged.push(line) }; return logged; })()`);
+  run("doPost")({ postData: { contents: JSON.stringify({ action: "dropTables" }) } });
+  run("doPost")({ postData: { contents: "not json" } });
+  assert.match(logged[0], /^dropTables \d+ ms bad_request$/);
+  assert.match(logged[1], /^\? \d+ ms bad_request$/);
+});
+
 // ---- Shared ledger ----
 
 // Values made inside the context have its own prototypes, so compare plain copies.

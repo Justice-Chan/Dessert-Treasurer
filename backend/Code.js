@@ -101,8 +101,12 @@ const actions = () => ({
 const syncActions = () => ({ syncLedger });
 
 function doPost(e) {
+  const started = Date.now();
+  let action = "";
+  let outcome = "ok";
   try {
     const request = parseRequest(e);
+    action = String(request.action || "").slice(0, 40);
     const payload = request.payload && typeof request.payload === "object" ? request.payload : {};
     const sync = syncActions();
     if (Object.prototype.hasOwnProperty.call(sync, request.action)) {
@@ -116,6 +120,7 @@ function doPost(e) {
     return respond({ ok: true, data: handler(user, payload) });
   } catch (error) {
     if (!error.code) console.error(error);
+    outcome = error.code || "internal";
     return respond({
       ok: false,
       error: {
@@ -123,6 +128,9 @@ function doPost(e) {
         message: error.code ? error.message : "系統發生錯誤，請稍後再試或聯絡總務。"
       }
     });
+  } finally {
+    // One line per request on the Apps Script Executions page, to see which actions are slow.
+    console.log(`${action || "?"} ${Date.now() - started} ms ${outcome}`);
   }
 }
 

@@ -7,7 +7,7 @@ $("#menuButton").addEventListener("click", () => setDrawer(true));
 $("#scrim").addEventListener("click", () => setDrawer(false));
 document.addEventListener("keydown", (event) => { if (event.key === "Escape") setDrawer(false); });
 document.querySelectorAll("[data-nav]").forEach((button) => button.addEventListener("click", () => navigate(button.dataset.nav)));
-$("#reviewStatus").addEventListener("change", openReview);
+$("#reviewStatus").addEventListener("change", renderReview);
 $("#reviewPosition").addEventListener("change", renderReview);
 $("#detailBack").addEventListener("click", openReview);
 $("#applyStatus").addEventListener("click", reviewClaim);
@@ -114,7 +114,7 @@ function restoreSession() {
   if (!Object.hasOwn(viewLabels, view) || sectionOf[view]) view = "overview";
   try { showUser(JSON.parse(sessionStorage.getItem(userKey)) || {}); } catch (error) { /* drawn after whoami */ }
   show(view);
-  handleCredential({ credential: token }, view);
+  handleCredential({ credential: token }, view, true);
 }
 restoreSession();
 measureTopbar();

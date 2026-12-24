@@ -41,8 +41,9 @@ const userKey = "dashboard-user";
 let idToken = "";
 let categories = {};
 let currentClaim = null;
-// The last review list from the backend; the position filter narrows it without a new request.
-let reviewClaims = [];
+// Every claim from the last review list; the status and position filters narrow it without a new
+// request, and it is drawn at once when the list is opened again while a fresh copy loads.
+let reviewClaims = null;
 let reviewRequestCount = 0;
 let receiptUrls = [];
 let glyphField = null;
@@ -205,10 +206,18 @@ function reportError(error) {
 
 // ---- Sign-in ----
 
-async function handleCredential(response, view = "overview") {
+const allowedView = (role, view) => (role === "treasurer" ? !officerViews.includes(view) : !treasurerViews.includes(view));
+
+// restored: a reload, where the drawer already shows the user stored for this tab. Its page then loads
+// alongside whoami instead of after it, one round trip sooner; the claim form waits for whoami's
+// categories. If whoami names another role, the page is chosen again.
+async function handleCredential(response, view = "overview", restored = false) {
   idToken = response.credential;
   rememberToken(idToken);
-  showMessage("登入中…", false, true);
+  const role = restored ? currentUser.role : "";
+  const early = Boolean(role) && view !== "claimForm" && allowedView(role, view);
+  const page = early ? navigate(view) : null;
+  if (!early) showMessage("登入中…", false, true);
   try {
     const user = await callBackend("whoami");
     categories = user.categories || {};
@@ -216,9 +225,9 @@ async function handleCredential(response, view = "overview") {
     showUser(user);
     try { sessionStorage.setItem(userKey, JSON.stringify({ role: user.role, position: user.position, name: user.name, email: user.email })); } catch (error) { /* drawn after whoami instead */ }
     fillParentOptions();
+    if (early && user.role === role) return await page;
     showMessage("");
-    const allowed = user.role === "treasurer" ? !officerViews.includes(view) : !treasurerViews.includes(view);
-    await navigate(allowed ? view : "overview");
+    await navigate(allowedView(user.role, view) ? view : "overview");
   } catch (error) {
     reportError(error);
   }
@@ -228,6 +237,9 @@ function signOut() {
   window.google?.accounts.id.disableAutoSelect();
   idToken = "";
   rememberToken("");
+  // The next person to sign in on this tab starts with nothing loaded.
+  reviewClaims = null;
+  ledger = null;
   show("signedOut");
   showMessage("已登出。");
 }

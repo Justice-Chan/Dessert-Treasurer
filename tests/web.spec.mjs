@@ -94,6 +94,8 @@ async function openDashboard(page, user, view = "overview", setup = () => {}) {
   await page.route("https://script.google.com/**", async (route) => {
     const { action, payload } = JSON.parse(route.request().postData());
     backend.calls.push([action, payload]);
+    // A test may hold an action's answer back, to see what happens meanwhile.
+    if (backend.hold?.[action]) await backend.hold[action];
     let body;
     try {
       body = { ok: true, data: backend.handle(action, payload) };
@@ -181,6 +183,40 @@ test("entries in a locked month cannot be opened", async ({ page }) => {
   await page.locator("#ledgerList button", { hasText: "膠帶" }).click();
   await expect(page.locator("#message")).toContainText("已鎖定");
   await expect(page.locator("#entryForm")).toBeHidden();
+});
+
+test("a reload loads its page alongside whoami instead of after it", async ({ page }) => {
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const backend = await openDashboard(page, treasurer, "review", (stand) => { stand.hold = { whoami: held }; });
+  // The list arrives while whoami is still out.
+  await expect(page.locator("#reviewList button")).toHaveCount(2);
+  expect(backend.calls.map(([action]) => action).sort()).toEqual(["listAllRequests", "whoami"]);
+  release();
+  // whoami's categories arrive, and the page is not loaded a second time.
+  await expect.poll(() => page.evaluate(() => Object.keys(categories).length)).toBeGreaterThan(0);
+  expect(backend.calls.filter(([action]) => action === "listAllRequests")).toHaveLength(1);
+  await expect(page.locator("#message")).toBeHidden();
+});
+
+test("the review list filters by status without asking again, and is drawn at once when reopened", async ({ page }) => {
+  const backend = await openDashboard(page, treasurer, "review");
+  const listings = () => backend.calls.filter(([action]) => action === "listAllRequests").length;
+  await expect(page.locator("#reviewList button")).toHaveCount(2);
+  await page.locator("#reviewStatus").selectOption("已核准");
+  await expect(page.locator("#reviewList button")).toHaveCount(1);
+  await page.locator("#reviewStatus").selectOption("");
+  await expect(page.locator("#reviewList button")).toHaveCount(3);
+  expect(listings()).toBe(1);
+  // Back from a claim: the list shows at once, without 載入中…, while a fresh copy loads.
+  let release;
+  backend.hold = { listAllRequests: new Promise((resolve) => { release = resolve; }) };
+  await page.locator("#reviewList button").first().click();
+  await page.locator("#detailBack").click();
+  await expect(page.locator("#reviewList button")).toHaveCount(3);
+  await expect(page.locator("#message")).toBeHidden();
+  release();
+  await expect.poll(listings).toBe(2);
 });
 
 test("paying a claim asks for a date and an account", async ({ page }) => {

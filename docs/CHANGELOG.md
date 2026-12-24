@@ -4,6 +4,9 @@ All notable user-facing changes are recorded here.
 
 ## Unreleased
 
+- Reloading the web loads the page's data alongside sign-in instead of after it, one request sooner.
+- The review list switches status filters without a new request, and coming back from a claim shows the list at once while it refreshes.
+- The backend logs each request's action, time and outcome on the Apps Script Executions page.
 - Renaming an activity folder in Drive renames the activity on its claims and in the ledger, at the daily 21:00 run; older claims get their folder id then too.
 - `driveInventory`, run by hand in the Apps Script editor, lists who owns the receipt and ledger folders' contents before moving them to another account. It changes nothing.
 - The treasurer gets one email a day at 21:00 listing claims waiting for review that were sent or edited since the last one, and none on a day without new claims. Run `setupDailyNotice` once after deploying.

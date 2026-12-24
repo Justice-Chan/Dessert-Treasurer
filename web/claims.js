@@ -76,26 +76,29 @@ async function withdrawClaim(claim, button, afterwards = loadMyClaims) {
     failure = error;
   }
   button.disabled = false;
-  await afterwards();
+  await afterwards(failure);
   if (failure) reportError(failure);
   else showMessage("已撤銷這筆申請。");
 }
 
 // ---- Treasurer review ----
 
+// Shows the list loaded last at once, then the fresh copy; the first time it waits.
 async function openReview() {
   clearReceipts();
   show("review");
-  showMessage("載入中…", false, true);
-  // Switching the status filter quickly can return answers out of order; only the latest one draws.
+  if (reviewClaims) renderReview();
+  else showMessage("載入中…", false, true);
+  // Opening the list again quickly can return answers out of order; only the latest one draws.
   const request = ++reviewRequestCount;
   try {
-    const claims = await callBackend("listAllRequests", { status: $("#reviewStatus").value });
+    const claims = await callBackend("listAllRequests", {});
     if (request !== reviewRequestCount) return;
+    const first = !reviewClaims;
     reviewClaims = claims;
     fillPositionOptions();
     renderReview();
-    showMessage("");
+    if (first) showMessage("");
   } catch (error) {
     reportError(error);
   }
@@ -104,17 +107,18 @@ async function openReview() {
 function fillPositionOptions() {
   const select = $("#reviewPosition");
   const chosen = select.value;
-  const positions = [...new Set(reviewClaims.map((claim) => claim.applicantPosition).filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+  const positions = [...new Set((reviewClaims || []).map((claim) => claim.applicantPosition).filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-Hant"));
   select.replaceChildren(new Option("全部職位", ""), ...positions.map((position) => new Option(position, position)));
   select.value = positions.includes(chosen) ? chosen : "";
 }
 
 function renderReview() {
+  const status = $("#reviewStatus").value;
   const position = $("#reviewPosition").value;
   $("#reviewPosition").classList.toggle("active", Boolean(position));
-  const claims = reviewClaims.filter((claim) => !position || claim.applicantPosition === position);
+  const claims = (reviewClaims || []).filter((claim) => (!status || claim.status === status) && (!position || claim.applicantPosition === position));
   // Pending claims are worked oldest first, so nobody waiting long gets buried; the rest stay newest first.
-  if ($("#reviewStatus").value === "待審核") claims.reverse();
+  if (status === "待審核") claims.reverse();
   $("#reviewList").replaceChildren(...claims.map((claim) => {
     const row = element("button", "row review-row");
     row.type = "button";
@@ -281,7 +285,10 @@ async function reviewClaim() {
   const note = $("#reviewNote").value.trim();
   const status = $("#reviewNextStatus").value;
   if (!claim || !status) return;
-  if (status === withdrawChoice) return withdrawClaim(claim, $("#applyStatus"), openReview);
+  if (status === withdrawChoice) return withdrawClaim(claim, $("#applyStatus"), (failure) => {
+    if (!failure && reviewClaims) reviewClaims = reviewClaims.filter((item) => item.id !== claim.id);
+    return openReview();
+  });
   if (status === "退回" && !note) return showMessage("退回時請填寫審核備註，讓申請人知道原因。", true);
   const paying = status === "已付款";
   if (paying && (!$("#payDate").value || !$("#payAccount").value)) return showMessage("請選擇付款日期與帳戶。", true);
@@ -291,6 +298,8 @@ async function reviewClaim() {
   try {
     if (paying) {
       ledger = await callBackend("payClaim", { id: claim.id, date: $("#payDate").value, accountId: $("#payAccount").value, note });
+      // The list drawn at once shows the new status; the fresh copy follows.
+      claim.status = "已付款";
       await openReview();
       showMessage("已記錄付款，帳本已扣款。");
       return;
@@ -298,6 +307,7 @@ async function reviewClaim() {
     const result = await callBackend("reviewRequest", { id: claim.id, status, note });
     // Leaving 已付款 changed the ledger; it is read again when next needed.
     if (claim.status === "已付款") ledger = null;
+    claim.status = result.status;
     await openReview();
     showMessage(`已將申請改為「${result.status}」。`);
   } catch (error) {
